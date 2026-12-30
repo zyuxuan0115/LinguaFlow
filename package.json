@@ -1,0 +1,14 @@
+{
+  "name": "linguaflow",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@linguaflow/web",
+    "build": "npm run build --workspace=@linguaflow/web",
+    "typecheck": "npm run typecheck --workspace=@linguaflow/core && npm run typecheck --workspace=@linguaflow/web",
+    "emulators": "npx -y firebase-tools@latest emulators:start"
+  }
+}

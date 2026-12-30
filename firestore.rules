@@ -1,0 +1,368 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — LinguaFlow
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, 1..128 chars, immutable, must match {uid})
+//   - email: string (required, valid email, 3..254 chars)
+//   - displayName: string (required, 1..80 chars)
+//   - photoURL: string | null (required key, valid http(s) URL <= 2048 chars or null)
+//   - preferredLanguage: string (required, 2..16 chars, e.g. 'en', 'zh-CN')
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//   * API keys and extraneous fields are strictly forbidden via hasOnly().
+//
+// Collection: invites
+// Document ID: {inviteCode} (6..16 chars)
+// Fields:
+//   - roomId: string (required, 1..128 chars)
+//   - groupName: string (required, 1..80 chars)
+//   - createdBy: string (required, 1..128 chars, must match request.auth.uid)
+//   - createdAt: timestamp (required)
+//   * Documents are immutable after creation (update: false).
+//   * list is denied to prevent invite code enumeration; get allowed for authenticated users.
+//
+// Collection: rooms
+// Document ID: {roomId}
+// Fields:
+//   - type: string (required, 'dm' | 'group', immutable)
+//   - name: string (required, 0..80 chars; 1..80 chars for 'group')
+//   - dmKey: string | null (required key, 1..256 chars or null, immutable)
+//   - inviteCode: string | null (required key, 6..16 chars or null, immutable)
+//   - memberIds: list<string> (required, size 1..100; size == 2 for 'dm', >= 1 for 'group')
+//   - members: map<uid, MemberEntry> (required, size == memberIds.size(), keys match memberIds)
+//       MemberEntry: { displayName: string (1..80), photoURL: string|null, role: 'owner'|'member', joinedAt: timestamp }
+//   - lastMessage: map | null (required key)
+//       LastMessage: { text: string (1..4000), senderId: string (1..128), senderName: string (1..80),
+//                      sourceLanguage: string (2..16), createdAt: timestamp }
+//   - createdBy: string (required, 1..128 chars, immutable)
+//   - createdAt: timestamp (required, immutable)
+//   - updatedAt: timestamp (required)
+//
+// Subcollection: rooms/{roomId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - senderId: string (required, 1..128 chars, must match request.auth.uid)
+//   - senderName: string (required, 1..80 chars)
+//   - originalText: string (required, 1..4000 chars)
+//   - sourceLanguage: string (required, 2..16 chars)
+//   - createdAt: timestamp (required)
+//   * Messages are immutable (update: false, delete: false).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() >= 3 &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string &&
+        val.size() >= minLen &&
+        val.size() <= maxLen;
+    }
+
+    function isValidPhotoUrl(val) {
+      return val == null || isValidUrl(val);
+    }
+
+    function isRoomMember(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds;
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      let allowedFields = [
+        'uid',
+        'email',
+        'displayName',
+        'photoURL',
+        'preferredLanguage',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.keys().hasAll(allowedFields) &&
+        isValidString(data.uid, 1, 128) &&
+        data.uid == uid &&
+        isValidEmail(data.email) &&
+        isValidString(data.displayName, 1, 80) &&
+        isValidPhotoUrl(data.photoURL) &&
+        isValidString(data.preferredLanguage, 2, 16) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data) {
+      let allowedFields = [
+        'roomId',
+        'groupName',
+        'createdBy',
+        'createdAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.keys().hasAll(allowedFields) &&
+        isValidString(data.roomId, 1, 128) &&
+        isValidString(data.groupName, 1, 80) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMemberEntry(entry) {
+      let allowedFields = [
+        'displayName',
+        'photoURL',
+        'role',
+        'joinedAt'
+      ];
+      return entry is map &&
+        entry.keys().hasOnly(allowedFields) &&
+        entry.keys().hasAll(allowedFields) &&
+        isValidString(entry.displayName, 1, 80) &&
+        isValidPhotoUrl(entry.photoURL) &&
+        entry.role in ['owner', 'member'] &&
+        entry.joinedAt is timestamp;
+    }
+
+    function isValidLastMessage(msg) {
+      let allowedFields = [
+        'text',
+        'senderId',
+        'senderName',
+        'sourceLanguage',
+        'createdAt'
+      ];
+      return msg == null || (
+        msg is map &&
+        msg.keys().hasOnly(allowedFields) &&
+        msg.keys().hasAll(allowedFields) &&
+        isValidString(msg.text, 1, 4000) &&
+        isValidString(msg.senderId, 1, 128) &&
+        isValidString(msg.senderName, 1, 80) &&
+        isValidString(msg.sourceLanguage, 2, 16) &&
+        msg.createdAt is timestamp
+      );
+    }
+
+    function isValidRoom(data) {
+      let allowedFields = [
+        'type',
+        'name',
+        'dmKey',
+        'inviteCode',
+        'memberIds',
+        'members',
+        'lastMessage',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.keys().hasAll(allowedFields) &&
+        data.type in ['dm', 'group'] &&
+        isValidString(data.name, 0, 80) &&
+        (data.dmKey == null || isValidString(data.dmKey, 1, 256)) &&
+        (data.inviteCode == null || isValidString(data.inviteCode, 6, 16)) &&
+        data.memberIds is list &&
+        data.memberIds.size() >= 1 &&
+        data.memberIds.size() <= 100 &&
+        data.members is map &&
+        data.members.size() == data.memberIds.size() &&
+        data.members.keys().hasAll(data.memberIds) &&
+        (
+          (data.type == 'dm' &&
+            data.memberIds.size() == 2 &&
+            isValidMemberEntry(data.members[data.memberIds[0]]) &&
+            isValidMemberEntry(data.members[data.memberIds[1]])) ||
+          (data.type == 'group' &&
+            data.memberIds.size() >= 1 &&
+            data.name.size() >= 1)
+        ) &&
+        isValidLastMessage(data.lastMessage) &&
+        isValidString(data.createdBy, 1, 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      let allowedFields = [
+        'senderId',
+        'senderName',
+        'originalText',
+        'sourceLanguage',
+        'createdAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.keys().hasAll(allowedFields) &&
+        isValidString(data.senderId, 1, 128) &&
+        isValidString(data.senderName, 1, 80) &&
+        isValidString(data.originalText, 1, 4000) &&
+        isValidString(data.sourceLanguage, 2, 16) &&
+        data.createdAt is timestamp;
+    }
+
+    // Room update helper: Branch A (existing member updates)
+    function isValidMemberRoomUpdate() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let isLastMessageSenderValid = !changedKeys.hasAny(['lastMessage']) ||
+        request.resource.data.lastMessage == null ||
+        request.resource.data.lastMessage.senderId == request.auth.uid;
+
+      let isMetadataUpdate =
+        changedKeys.hasOnly(['lastMessage', 'updatedAt']) &&
+        isLastMessageSenderValid;
+
+      let isOwnerRenameUpdate =
+        resource.data.createdBy == request.auth.uid &&
+        changedKeys.hasOnly(['name', 'lastMessage', 'updatedAt']) &&
+        isLastMessageSenderValid;
+
+      let isMemberLeaveUpdate =
+        changedKeys.hasOnly(['memberIds', 'members', 'updatedAt']) &&
+        !(request.auth.uid in request.resource.data.memberIds) &&
+        resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1 &&
+        request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]) &&
+        !(request.auth.uid in request.resource.data.members);
+
+      return request.auth.uid in resource.data.memberIds &&
+        areImmutableFieldsUnchanged(['type', 'dmKey', 'createdBy', 'createdAt', 'inviteCode']) &&
+        (isMetadataUpdate || isOwnerRenameUpdate || isMemberLeaveUpdate);
+    }
+
+    // Room update helper: Branch B (joining a group via valid invite)
+    function isValidInviteJoinUpdate() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      return resource.data.type == 'group' &&
+        resource.data.inviteCode is string &&
+        exists(/databases/$(database)/documents/invites/$(resource.data.inviteCode)) &&
+        !(request.auth.uid in resource.data.memberIds) &&
+        request.auth.uid in request.resource.data.memberIds &&
+        changedKeys.hasOnly(['memberIds', 'members', 'updatedAt']) &&
+        request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+        request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]) &&
+        isValidMemberEntry(request.resource.data.members[request.auth.uid]) &&
+        request.resource.data.members[request.auth.uid].role == 'member';
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. User profiles (authenticated read for contact lookup; owner-only write; no API keys)
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        isValidUser(request.resource.data, uid);
+      allow delete: if false;
+    }
+
+    // 2. Group invite codes (exact lookup only, no list enumeration, immutable)
+    match /invites/{inviteCode} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      allow create: if isAuthenticated() &&
+        inviteCode.size() >= 6 &&
+        inviteCode.size() <= 16 &&
+        request.resource.data.createdBy == request.auth.uid &&
+        isValidInvite(request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+        resource.data.createdBy == request.auth.uid;
+    }
+
+    // 3. Chat rooms (DMs and groups)
+    match /rooms/{roomId} {
+      allow read: if isAuthenticated() &&
+        request.auth.uid in resource.data.memberIds;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.createdBy == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds &&
+        isValidRoom(request.resource.data) &&
+        isValidMemberEntry(request.resource.data.members[request.auth.uid]);
+
+      allow update: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
+        (isValidMemberRoomUpdate() || isValidInviteJoinUpdate());
+
+      allow delete: if false;
+
+      // 4. Room messages (immutable, member-only read/create)
+      match /messages/{messageId} {
+        allow read: if isAuthenticated() &&
+          isRoomMember(roomId);
+        allow create: if isAuthenticated() &&
+          isRoomMember(roomId) &&
+          request.resource.data.senderId == request.auth.uid &&
+          isValidMessage(request.resource.data);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
