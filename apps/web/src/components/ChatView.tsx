@@ -366,7 +366,7 @@ export function ChatView({
                   className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                     isMine
                       ? 'bg-[#DBC1AD] text-[#433E49] rounded-br-sm'
-                      : 'bg-[#F3E8EB] text-[#433E49] rounded-bl-sm'
+                      : 'bg-[#D8D3D8] text-[#433E49] rounded-bl-sm'
                   }`}
                 >
                   <div className="whitespace-pre-wrap break-words">
@@ -425,14 +425,14 @@ export function ChatView({
 
       {/* Composer */}
       <div className="p-4 border-t border-[#928490]/25 bg-[#3B3640] shrink-0">
-        <div className="flex items-end gap-2.5 rounded-2xl border border-[#928490]/35 bg-[#F3E8EB] px-3 py-2 focus-within:border-[#DBC1AD] transition shadow-xs">
+        <div className="flex items-end gap-2.5 rounded-2xl border border-[#C9AD98] bg-[#DBC1AD] px-3 py-2 focus-within:border-[#F3E8EB] transition shadow-xs">
           <textarea
             rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t.composerPlaceholder(targetLang.nativeName)}
-            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-[#433E49] placeholder:text-[#928490] focus:outline-none max-h-32"
+            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-[#433E49] placeholder:text-[#6E5F56] focus:outline-none max-h-32"
           />
           <button
             type="button"
