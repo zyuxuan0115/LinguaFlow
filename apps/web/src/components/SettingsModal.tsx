@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  DEFAULT_GEMINI_MODEL,
   PRESET_GEMINI_MODELS,
   SUPPORTED_LANGUAGES,
   listAvailableGeminiModels,
@@ -125,7 +126,7 @@ export function SettingsModal({
     try {
       onSaveSettings({
         apiKey: apiKey.trim(),
-        model: model.trim() || 'gemini-helium',
+        model: model.trim() || DEFAULT_GEMINI_MODEL,
         autoTranslate,
       });
       if (language !== preferredLanguage) {

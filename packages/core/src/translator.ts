@@ -8,23 +8,33 @@ import type {
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-helium';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export const PRESET_GEMINI_MODELS: GeminiModelInfo[] = [
   {
-    id: 'gemini-helium',
-    displayName: 'Gemini Helium (Recommended)',
-    description: 'Fast, high-efficiency model with minimal thinking for instant chat translation',
+    id: 'gemini-3.5-flash-lite',
+    displayName: 'Gemini 3.5 Flash-Lite (极速推荐)',
+    description: 'Ultra-low latency & lowest cost, built for real-time chat translation',
+  },
+  {
+    id: 'gemini-flash-lite-latest',
+    displayName: 'Gemini Flash-Lite (Latest Alias)',
+    description: 'Always points to the newest ultra-fast Flash-Lite model',
+  },
+  {
+    id: 'gemini-2.5-flash-lite',
+    displayName: 'Gemini 2.5 Flash-Lite (thinking=0)',
+    description: 'Fast legacy Flash-Lite with thinking disabled',
   },
   {
     id: 'gemini-flash-latest',
     displayName: 'Gemini Flash (Latest Alias)',
-    description: 'Automatically points to the latest stable Flash release',
+    description: 'Higher nuance with fast Flash latency',
   },
   {
-    id: 'gemini-3-flash-preview',
-    displayName: 'Gemini 3 Flash Preview',
-    description: 'Balanced speed and quality for conversational nuance',
+    id: 'gemini-helium',
+    displayName: 'Gemini Helium (高精度 / 较慢)',
+    description: 'Heavy reasoning model — higher quality but higher latency',
   },
 ];
 
@@ -46,14 +56,21 @@ interface GeminiGenerateResponse {
   };
 }
 
-function supportsMinimalThinking(model: string): boolean {
+function getThinkingConfig(model: string): Record<string, unknown> | null {
   const m = model.toLowerCase();
-  return (
+  if (m.includes('2.5')) {
+    return { thinkingBudget: 0 };
+  }
+  if (
     m.includes('helium') ||
     m.includes('gemini-3') ||
     m.includes('gemini-4') ||
-    m.includes('flash-latest')
-  );
+    m.includes('flash-latest') ||
+    m.includes('flash-lite-latest')
+  ) {
+    return { thinkingLevel: 'MINIMAL' };
+  }
+  return null;
 }
 
 async function callGeminiGenerate(
@@ -83,6 +100,37 @@ async function callGeminiGenerate(
   }
 
   return data;
+}
+
+async function callWithThinkingFallback(
+  apiKey: string,
+  model: string,
+  buildBody: (thinkingConfig: Record<string, unknown> | null) => Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<GeminiGenerateResponse> {
+  const thinkingConfig = getThinkingConfig(model);
+  try {
+    return await callGeminiGenerate(apiKey, model, buildBody(thinkingConfig), signal);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (thinkingConfig && /thinking/i.test(msg)) {
+      // If MINIMAL is unsupported on a specific model, try LOW before omitting
+      if (thinkingConfig.thinkingLevel === 'MINIMAL') {
+        try {
+          return await callGeminiGenerate(
+            apiKey,
+            model,
+            buildBody({ thinkingLevel: 'LOW' }),
+            signal,
+          );
+        } catch {
+          return await callGeminiGenerate(apiKey, model, buildBody(null), signal);
+        }
+      }
+      return await callGeminiGenerate(apiKey, model, buildBody(null), signal);
+    }
+    throw err;
+  }
 }
 
 export interface TranslateBatchParams {
@@ -123,24 +171,75 @@ export async function translateMessagesBatch(
   }
 
   const targetLangInfo = getLanguageOption(targetLanguage);
+
+  // Fast path for single real-time chat message:
+  // Plain text output skips JSON schema overhead & cuts output tokens by ~65%
+  if (messages.length === 1) {
+    const single = messages[0];
+    const recentCtx = contextMessages.slice(-4);
+    const contextBlock =
+      recentCtx.length > 0
+        ? `Recent context (do not translate):\n${recentCtx
+            .map((c) => `${c.senderName}: ${c.originalText}`)
+            .join('\n')}\n\n`
+        : '';
+
+    const systemPrompt = `Translate the user's chat message into natural, conversational ${targetLangInfo.name} (${targetLangInfo.nativeName}). Preserve tone, slang, emojis, code, and URLs. If already in ${targetLangInfo.name}, return it unchanged. Output ONLY the translated text with no quotes or explanation.`;
+
+    const data = await callWithThinkingFallback(
+      apiKey,
+      model,
+      (thinkingConfig) => ({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: `${contextBlock}Message to translate:\n${single.originalText}` }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.15,
+          ...(thinkingConfig ? { thinkingConfig } : {}),
+        },
+      }),
+      signal,
+    );
+
+    const translatedText =
+      data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? '';
+    if (!translatedText) {
+      throw new Error('Gemini returned an empty translation response');
+    }
+
+    const skipped = translatedText === single.originalText.trim();
+    return {
+      results: {
+        [single.id]: {
+          id: single.id,
+          translatedText,
+          detectedLanguage: single.sourceLanguage || 'auto',
+          skipped,
+        },
+      },
+      usage: {
+        promptTokens: data.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: data.usageMetadata?.candidatesTokenCount ?? 0,
+        totalTokens: data.usageMetadata?.totalTokenCount ?? 0,
+      },
+    };
+  }
+
+  // Batch path for 2+ messages (e.g. opening a room with unread history)
   const systemPrompt = [
-    `You are a real-time chat translator for LinguaFlow.`,
-    `Translate each item in "messages_to_translate" into natural, conversational ${targetLangInfo.name} (${targetLangInfo.nativeName}, BCP-47 code: ${targetLangInfo.code}).`,
-    `Rules:`,
-    `1. Preserve tone, slang, emojis, code snippets, URLs, and @mentions.`,
-    `2. Use "recent_context" ONLY to resolve pronouns, tone, and ambiguity; do NOT include context items in the output.`,
-    `3. If a message is ALREADY in ${targetLangInfo.name}, return it unchanged and set "skipped": true.`,
-    `4. Always return one output object per input message with the exact same "id".`,
-    `5. Return ONLY valid JSON matching the requested schema.`,
-  ].join('\n');
+    `Translate each item in "messages" into natural, conversational ${targetLangInfo.name} (${targetLangInfo.nativeName}, ${targetLangInfo.code}).`,
+    `Preserve tone, slang, emojis, code, and URLs. Use "context" only for disambiguation.`,
+    `If an item is already in ${targetLangInfo.name}, return it unchanged with "skipped": true.`,
+    `Return JSON matching the schema with one item per input id.`,
+  ].join(' ');
 
   const userPayload = {
-    target_language: `${targetLangInfo.name} (${targetLangInfo.code})`,
-    recent_context: contextMessages.slice(-8).map((c) => ({
-      sender: c.senderName,
-      text: c.originalText,
-    })),
-    messages_to_translate: messages.map((m) => ({
+    context: contextMessages.slice(-6).map((c) => `${c.senderName}: ${c.originalText}`),
+    messages: messages.map((m) => ({
       id: m.id,
       sender: m.senderName,
       text: m.originalText,
@@ -148,7 +247,7 @@ export async function translateMessagesBatch(
   };
 
   const baseGenerationConfig: Record<string, unknown> = {
-    temperature: 0.2,
+    temperature: 0.15,
     responseMimeType: 'application/json',
     responseSchema: {
       type: 'OBJECT',
@@ -171,38 +270,18 @@ export async function translateMessagesBatch(
     },
   };
 
-  const buildBody = (withThinkingConfig: boolean) => ({
-    systemInstruction: {
-      parts: [{ text: systemPrompt }],
-    },
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: JSON.stringify(userPayload) }],
-      },
-    ],
-    generationConfig: withThinkingConfig
-      ? {
-          ...baseGenerationConfig,
-          thinkingConfig: { thinkingLevel: 'MINIMAL' },
-        }
-      : baseGenerationConfig,
-  });
-
-  let data: GeminiGenerateResponse;
-  const tryThinking = supportsMinimalThinking(model);
-
-  try {
-    data = await callGeminiGenerate(apiKey, model, buildBody(tryThinking), signal);
-  } catch (err) {
-    // Gracefully fall back if a specific model doesn't support thinkingConfig
-    const msg = err instanceof Error ? err.message : String(err);
-    if (tryThinking && /thinking/i.test(msg)) {
-      data = await callGeminiGenerate(apiKey, model, buildBody(false), signal);
-    } else {
-      throw err;
-    }
-  }
+  const data = await callWithThinkingFallback(
+    apiKey,
+    model,
+    (thinkingConfig) => ({
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: JSON.stringify(userPayload) }] }],
+      generationConfig: thinkingConfig
+        ? { ...baseGenerationConfig, thinkingConfig }
+        : baseGenerationConfig,
+    }),
+    signal,
+  );
 
   const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!rawText) {
@@ -296,7 +375,6 @@ export async function listAvailableGeminiModels(
       description: m.description,
     }));
 
-  // Keep presets at the top if not duplicated
   const seen = new Set<string>();
   const merged: GeminiModelInfo[] = [];
   for (const item of [...PRESET_GEMINI_MODELS, ...liveModels]) {

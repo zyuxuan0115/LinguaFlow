@@ -46,6 +46,17 @@ export function useAutoTranslate({
   const translationsRef = useRef<Record<string, TranslationEntry>>({});
   translationsRef.current = translations;
 
+  const mountedRef = useRef(true);
+  const activeTargetLangRef = useRef(targetLanguage);
+  activeTargetLangRef.current = targetLanguage;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // Reset in-memory map when targetLanguage changes
   useEffect(() => {
     setTranslations({});
@@ -57,9 +68,12 @@ export function useAutoTranslate({
   useEffect(() => {
     if (messages.length === 0) return;
 
-    let cancelled = false;
+    const runLang = targetLanguage;
 
     const run = async () => {
+      const isStale = () =>
+        !mountedRef.current || activeTargetLangRef.current !== runLang;
+
       // 1. Check IndexedDB cache for any messages not in state
       const uncachedIds = messages
         .map((m) => m.id)
@@ -67,8 +81,8 @@ export function useAutoTranslate({
 
       let cachedMap: Record<string, CachedTranslation> = {};
       if (uncachedIds.length > 0) {
-        cachedMap = await getCachedTranslations(uncachedIds, targetLanguage);
-        if (cancelled) return;
+        cachedMap = await getCachedTranslations(uncachedIds, runLang);
+        if (isStale()) return;
 
         const cacheEntries: Record<string, TranslationEntry> = {};
         for (const [id, item] of Object.entries(cachedMap)) {
@@ -94,15 +108,13 @@ export function useAutoTranslate({
       const needed = messages.filter((m) => {
         if (translationsRef.current[m.id] || cachedMap[m.id]) return false;
         if (inFlightRef.current.has(m.id)) return false;
-        // Skip own messages already written in the user's preferred language
         if (
           m.senderId === currentUid &&
-          isSameLanguage(m.sourceLanguage, targetLanguage)
+          isSameLanguage(m.sourceLanguage, runLang)
         ) {
           return false;
         }
-        // Skip other users' messages when their declared language matches target
-        if (isSameLanguage(m.sourceLanguage, targetLanguage)) {
+        if (isSameLanguage(m.sourceLanguage, runLang)) {
           return false;
         }
         return true;
@@ -119,7 +131,7 @@ export function useAutoTranslate({
       try {
         const firstIdx = messages.findIndex((m) => m.id === batch[0].id);
         const contextMessages = messages
-          .slice(Math.max(0, firstIdx - 8), Math.max(0, firstIdx))
+          .slice(Math.max(0, firstIdx - 6), Math.max(0, firstIdx))
           .map((m) => ({
             senderName: m.senderName,
             originalText: m.originalText,
@@ -128,7 +140,7 @@ export function useAutoTranslate({
         const { results, usage } = await translateMessagesBatch({
           apiKey: settings.apiKey,
           model: settings.model,
-          targetLanguage,
+          targetLanguage: runLang,
           messages: batch.map((m) => ({
             id: m.id,
             senderName: m.senderName,
@@ -138,7 +150,7 @@ export function useAutoTranslate({
           contextMessages,
         });
 
-        if (cancelled) return;
+        if (isStale()) return;
 
         if (usage.totalTokens > 0) {
           const total = addTokenUsage(usage);
@@ -160,7 +172,7 @@ export function useAutoTranslate({
           };
           toCache.push({
             messageId: m.id,
-            targetLanguage,
+            targetLanguage: runLang,
             translatedText: r.translatedText,
             detectedLanguage: r.detectedLanguage,
             model: settings.model,
@@ -171,22 +183,21 @@ export function useAutoTranslate({
         setTranslations((prev) => ({ ...prev, ...newEntries }));
         await putCachedTranslations(toCache);
       } catch (err) {
-        if (!cancelled) {
+        if (!isStale()) {
           const message =
             err instanceof Error ? err.message : 'Translation failed';
           setError(message);
         }
       } finally {
         for (const m of batch) inFlightRef.current.delete(m.id);
-        if (!cancelled) {
+        if (!isStale()) {
           setTranslatingIds(new Set(inFlightRef.current));
         }
       }
     };
 
-    const timer = window.setTimeout(run, 160);
+    const timer = window.setTimeout(run, 40);
     return () => {
-      cancelled = true;
       window.clearTimeout(timer);
     };
   }, [
