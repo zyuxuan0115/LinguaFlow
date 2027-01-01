@@ -357,6 +357,9 @@ export function App() {
           onDemoteSelfToMember={() =>
             backend.demoteSelfToMember(activeRoom.id, user.uid)
           }
+          onDeleteGroup={() =>
+            backend.deleteGroupRoom(activeRoom.id, user.uid)
+          }
           onOpenSettings={() => setSettingsOpen(true)}
           onTokenUsageUpdate={setTokenUsage}
         />

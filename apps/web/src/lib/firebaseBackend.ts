@@ -19,6 +19,7 @@ import {
   arrayUnion,
   collection,
   connectFirestoreEmulator,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -32,6 +33,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 import {
@@ -587,6 +589,38 @@ export function createFirebaseBackend(): ChatBackend {
         ownerIds: nextOwnerIds,
         updatedAt: serverTimestamp(),
       });
+    },
+
+    async deleteGroupRoom(roomId, currentUid) {
+      const { db } = getFirebaseServices();
+      const roomRef = doc(db, 'rooms', roomId);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) throw new Error('Group not found');
+      const room = snap.data() as Omit<ChatRoom, 'id'>;
+      if (room.type !== 'group') throw new Error('Not a group room');
+
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can delete the group');
+      }
+
+      // Clean up messages subcollection in batches of 400 before deleting room
+      const messagesCol = collection(db, 'rooms', roomId, 'messages');
+      while (true) {
+        const msgSnap = await getDocs(query(messagesCol, limit(400)));
+        if (msgSnap.empty) break;
+        const batch = writeBatch(db);
+        for (const msgDoc of msgSnap.docs) {
+          batch.delete(msgDoc.ref);
+        }
+        await batch.commit();
+        if (msgSnap.size < 400) break;
+      }
+
+      await deleteDoc(roomRef);
     },
 
     async sendMessage({ roomId, sender, text }) {

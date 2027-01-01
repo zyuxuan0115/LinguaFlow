@@ -50,7 +50,7 @@ rules_version = '2';
 //   - originalText: string (required, 1..4000 chars)
 //   - sourceLanguage: string (required, 2..16 chars)
 //   - createdAt: timestamp (required)
-//   * Messages are immutable (update: false, delete: false).
+//   * Messages are immutable (update: false); group owners may delete messages during room cleanup.
 //
 // ===============================================================
 
@@ -109,6 +109,19 @@ service cloud.firestore {
     function isRoomMember(roomId) {
       return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.memberIds;
+    }
+
+    function isGroupRoomOwnerData(data) {
+      return data.type == 'group' &&
+        request.auth.uid in data.memberIds &&
+        request.auth.uid in data.members &&
+        data.members[request.auth.uid].role == 'owner' &&
+        (!('ownerIds' in data) || request.auth.uid in data.ownerIds);
+    }
+
+    function isRoomOwner(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
+        isGroupRoomOwnerData(get(/databases/$(database)/documents/rooms/$(roomId)).data);
     }
 
     // ===============================================================
@@ -479,9 +492,11 @@ service cloud.firestore {
           isValidSelfDemoteUpdate()
         );
 
-      allow delete: if false;
+      allow delete: if isAuthenticated() &&
+        resource.data.type == 'group' &&
+        isExistingOwner();
 
-      // 3. Room messages (immutable, member-only read/create)
+      // 3. Room messages (immutable, member-only read/create, group owner delete for room cleanup)
       match /messages/{messageId} {
         allow read: if isAuthenticated() &&
           isRoomMember(roomId);
@@ -490,7 +505,8 @@ service cloud.firestore {
           request.resource.data.senderId == request.auth.uid &&
           isValidMessage(request.resource.data);
         allow update: if false;
-        allow delete: if false;
+        allow delete: if isAuthenticated() &&
+          isRoomOwner(roomId);
       }
     }
 

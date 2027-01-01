@@ -96,6 +96,10 @@ export interface UiStrings {
   promotedSuccess: (name: string) => string;
   removedSuccess: (name: string) => string;
   steppedDownSuccess: string;
+  deleteGroupBtn: string;
+  deleteGroupConfirmPrompt: string;
+  confirmDeleteGroupBtn: string;
+  deletingGroupBtn: string;
 
   // New room modal
   newRoomTitle: string;
@@ -232,6 +236,10 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `已将 ${name} 设为群主`,
     removedSuccess: (name) => `已将 ${name} 移出群聊`,
     steppedDownSuccess: '你已改为普通群成员',
+    deleteGroupBtn: '删除群聊',
+    deleteGroupConfirmPrompt: '确定要永久删除这个群聊及所有聊天记录吗？此操作不可撤销。',
+    confirmDeleteGroupBtn: '确认删除',
+    deletingGroupBtn: '删除中...',
 
     newRoomTitle: '新建群聊 / 发起私聊',
     createGroupTab: '创建群聊',
@@ -368,6 +376,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name} is now a group owner`,
     removedSuccess: (name) => `Removed ${name} from the group`,
     steppedDownSuccess: 'You are now a regular member',
+    deleteGroupBtn: 'Delete Group',
+    deleteGroupConfirmPrompt:
+      'Permanently delete this group and all its messages? This cannot be undone.',
+    confirmDeleteGroupBtn: 'Confirm Delete',
+    deletingGroupBtn: 'Deleting...',
 
     newRoomTitle: 'New Group / Direct Message',
     createGroupTab: 'Create Group',
@@ -505,6 +518,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name} をオーナーに設定しました`,
     removedSuccess: (name) => `${name} をグループから削除しました`,
     steppedDownSuccess: '一般メンバーに変更しました',
+    deleteGroupBtn: 'グループを削除',
+    deleteGroupConfirmPrompt:
+      'このグループとすべてのメッセージを完全に削除しますか？元に戻せません。',
+    confirmDeleteGroupBtn: '削除を確定',
+    deletingGroupBtn: '削除中...',
 
     newRoomTitle: '新規グループ / DM',
     createGroupTab: 'グループ作成',
@@ -642,6 +660,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name}님을 방장으로 지정했습니다`,
     removedSuccess: (name) => `${name}님을 그룹에서 내보냈습니다`,
     steppedDownSuccess: '일반 멤버로 전환되었습니다',
+    deleteGroupBtn: '그룹 삭제',
+    deleteGroupConfirmPrompt:
+      '이 그룹과 모든 대화 기록을 영구적으로 삭제할까요? 되돌릴 수 없습니다.',
+    confirmDeleteGroupBtn: '삭제 확인',
+    deletingGroupBtn: '삭제 중...',
 
     newRoomTitle: '새 그룹 / 1:1 채팅',
     createGroupTab: '그룹 만들기',
@@ -779,6 +802,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name} ahora es admin del grupo`,
     removedSuccess: (name) => `${name} fue eliminado del grupo`,
     steppedDownSuccess: 'Ahora eres miembro normal',
+    deleteGroupBtn: 'Eliminar grupo',
+    deleteGroupConfirmPrompt:
+      '¿Eliminar permanentemente este grupo y todos sus mensajes? Esta acción no se puede deshacer.',
+    confirmDeleteGroupBtn: 'Confirmar eliminación',
+    deletingGroupBtn: 'Eliminando...',
 
     newRoomTitle: 'Nuevo grupo / Mensaje directo',
     createGroupTab: 'Crear grupo',
@@ -916,6 +944,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name} est maintenant admin`,
     removedSuccess: (name) => `${name} a été retiré du groupe`,
     steppedDownSuccess: 'Vous êtes maintenant membre standard',
+    deleteGroupBtn: 'Supprimer le groupe',
+    deleteGroupConfirmPrompt:
+      'Supprimer définitivement ce groupe et tous ses messages ? Cette action est irréversible.',
+    confirmDeleteGroupBtn: 'Confirmer',
+    deletingGroupBtn: 'Suppression...',
 
     newRoomTitle: 'Nouveau groupe / Message direct',
     createGroupTab: 'Créer un groupe',
@@ -1053,6 +1086,11 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     promotedSuccess: (name) => `${name} ist jetzt Admin`,
     removedSuccess: (name) => `${name} wurde entfernt`,
     steppedDownSuccess: 'Du bist jetzt reguläres Mitglied',
+    deleteGroupBtn: 'Gruppe löschen',
+    deleteGroupConfirmPrompt:
+      'Diese Gruppe und alle Nachrichten dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.',
+    confirmDeleteGroupBtn: 'Endgültig löschen',
+    deletingGroupBtn: 'Wird gelöscht...',
 
     newRoomTitle: 'Neue Gruppe / Direktnachricht',
     createGroupTab: 'Gruppe erstellen',

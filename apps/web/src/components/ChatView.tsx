@@ -24,6 +24,7 @@ import {
   PanelLeftOpen,
   Send,
   ShieldCheck,
+  Trash2,
   User,
   UserMinus,
   UserPlus,
@@ -45,6 +46,7 @@ interface ChatViewProps {
   onRemoveGroupMember: (targetUid: string) => Promise<void>;
   onPromoteGroupMember: (targetUid: string) => Promise<void>;
   onDemoteSelfToMember: () => Promise<void>;
+  onDeleteGroup: () => Promise<void>;
   onOpenSettings: () => void;
   onTokenUsageUpdate: (usage: TokenUsage) => void;
 }
@@ -75,6 +77,7 @@ export function ChatView({
   onRemoveGroupMember,
   onPromoteGroupMember,
   onDemoteSelfToMember,
+  onDeleteGroup,
   onOpenSettings,
   onTokenUsageUpdate,
 }: ChatViewProps) {
@@ -84,6 +87,8 @@ export function ChatView({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviting, setInviting] = useState(false);
   const [busyUid, setBusyUid] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deletingGroup, setDeletingGroup] = useState(false);
   const [inviteFeedback, setInviteFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -114,6 +119,7 @@ export function ChatView({
     if (!dialog) return;
     if (inviteOpen && !dialog.open) {
       setInviteFeedback(null);
+      setConfirmDelete(false);
       dialog.showModal();
     } else if (!inviteOpen && dialog.open) {
       dialog.close();
@@ -194,6 +200,22 @@ export function ChatView({
       });
     } finally {
       setBusyUid(null);
+    }
+  };
+
+  const handleDeleteGroup = async () => {
+    setDeletingGroup(true);
+    setInviteFeedback(null);
+    try {
+      await onDeleteGroup();
+      setInviteOpen(false);
+    } catch (err) {
+      setInviteFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : t.actionFailed,
+      });
+    } finally {
+      setDeletingGroup(false);
     }
   };
 
@@ -599,6 +621,47 @@ export function ChatView({
                 })}
               </div>
             </div>
+
+            {isCurrentUserOwner && (
+              <div className="pt-4 border-t border-[#DBC1AD]/60">
+                {!confirmDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="w-full py-2 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>{t.deleteGroupBtn}</span>
+                  </button>
+                ) : (
+                  <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 space-y-2.5">
+                    <p className="text-xs text-rose-800 leading-relaxed">
+                      {t.deleteGroupConfirmPrompt}
+                    </p>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={deletingGroup}
+                        onClick={() => setConfirmDelete(false)}
+                        className="px-3 py-1.5 rounded-lg bg-white hover:bg-rose-100/50 border border-rose-200 text-xs text-[#433E49] cursor-pointer"
+                      >
+                        {t.cancel}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deletingGroup}
+                        onClick={handleDeleteGroup}
+                        className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-xs font-medium text-white cursor-pointer"
+                      >
+                        {deletingGroup
+                          ? t.deletingGroupBtn
+                          : t.confirmDeleteGroupBtn}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </dialog>
       )}

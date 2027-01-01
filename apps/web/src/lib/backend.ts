@@ -59,6 +59,7 @@ export interface ChatBackend {
     targetUid: string,
   ): Promise<void>;
   demoteSelfToMember(roomId: string, currentUid: string): Promise<void>;
+  deleteGroupRoom(roomId: string, currentUid: string): Promise<void>;
   sendMessage(params: {
     roomId: string;
     sender: UserProfile;

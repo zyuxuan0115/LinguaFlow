@@ -523,6 +523,21 @@ export function createDemoBackend(): ChatBackend {
       }
     },
 
+    async deleteGroupRoom(roomId, currentUid) {
+      const db = readDb();
+      const room = db.rooms[roomId];
+      if (!room || room.type !== 'group') throw new Error('Group not found');
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can delete the group');
+      }
+      delete db.messages[roomId];
+      delete db.rooms[roomId];
+      writeDb(db);
+    },
+
     async sendMessage({ roomId, sender, text }) {
       const trimmed = text.trim();
       if (!trimmed) return;
