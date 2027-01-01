@@ -33,9 +33,10 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import {
+  DEFAULT_GEMINI_MODEL,
   DEFAULT_LANGUAGE,
-  generateInviteCode,
   makeDmKey,
+  type ByokSettings,
   type ChatMessage,
   type ChatRoom,
   type UserProfile,
@@ -222,6 +223,53 @@ export function createFirebaseBackend(): ChatBackend {
       });
     },
 
+    subscribeByokSettings(uid, callback) {
+      const { db } = getFirebaseServices();
+      const ref = doc(db, 'users', uid, 'private', 'settings');
+      return onSnapshot(
+        ref,
+        (snap) => {
+          if (!snap.exists()) {
+            callback({
+              apiKey: '',
+              model: DEFAULT_GEMINI_MODEL,
+              autoTranslate: true,
+            });
+            return;
+          }
+          const data = snap.data();
+          callback({
+            apiKey: typeof data.apiKey === 'string' ? data.apiKey : '',
+            model:
+              typeof data.model === 'string' && data.model.trim()
+                ? data.model
+                : DEFAULT_GEMINI_MODEL,
+            autoTranslate:
+              typeof data.autoTranslate === 'boolean'
+                ? data.autoTranslate
+                : true,
+          });
+        },
+        () => {
+          callback({
+            apiKey: '',
+            model: DEFAULT_GEMINI_MODEL,
+            autoTranslate: true,
+          });
+        },
+      );
+    },
+
+    async saveByokSettings(uid, settings) {
+      const { db } = getFirebaseServices();
+      await setDoc(doc(db, 'users', uid, 'private', 'settings'), {
+        apiKey: settings.apiKey.trim(),
+        model: settings.model.trim() || DEFAULT_GEMINI_MODEL,
+        autoTranslate: Boolean(settings.autoTranslate),
+        updatedAt: serverTimestamp(),
+      });
+    },
+
     subscribeRooms(uid, callback, onError) {
       const { db } = getFirebaseServices();
       const q = query(
@@ -335,28 +383,65 @@ export function createFirebaseBackend(): ChatBackend {
       return { id: docRef.id, ...roomPayload };
     },
 
-    async createGroupRoom(currentUser, groupName) {
+    async createGroupRoom(currentUser, groupName, memberEmails = []) {
       const { db } = getFirebaseServices();
       const cleanName = groupName.trim();
       if (!cleanName) throw new Error('请输入群聊名称 / Group name is required');
 
-      const inviteCode = generateInviteCode(6);
       const now = serverTimestamp();
+      const memberIds: string[] = [currentUser.uid];
+      const members: ChatRoom['members'] = {
+        [currentUser.uid]: {
+          displayName: currentUser.displayName,
+          photoURL: currentUser.photoURL,
+          role: 'owner',
+          joinedAt: now,
+        },
+      };
+
+      const normalizedEmails = Array.from(
+        new Set(
+          memberEmails
+            .map((e) => e.trim().toLowerCase())
+            .filter((e) => e && e !== currentUser.email.toLowerCase()),
+        ),
+      );
+
+      const missingEmails: string[] = [];
+      for (const email of normalizedEmails) {
+        const snap = await getDocs(
+          query(collection(db, 'users'), where('email', '==', email), limit(1)),
+        );
+        if (snap.empty) {
+          missingEmails.push(email);
+          continue;
+        }
+        const targetDoc = snap.docs[0];
+        const targetUser = targetDoc.data() as UserProfile;
+        if (!memberIds.includes(targetDoc.id)) {
+          memberIds.push(targetDoc.id);
+          members[targetDoc.id] = {
+            displayName: targetUser.displayName || email,
+            photoURL: targetUser.photoURL ?? null,
+            role: 'member',
+            joinedAt: now,
+          };
+        }
+      }
+
+      if (missingEmails.length > 0) {
+        throw new Error(
+          `以下邮箱尚未注册 LinguaFlow：${missingEmails.join(', ')}`,
+        );
+      }
 
       const roomPayload = {
         type: 'group' as const,
         name: cleanName,
         dmKey: null,
-        inviteCode,
-        memberIds: [currentUser.uid],
-        members: {
-          [currentUser.uid]: {
-            displayName: currentUser.displayName,
-            photoURL: currentUser.photoURL,
-            role: 'owner' as const,
-            joinedAt: now,
-          },
-        },
+        inviteCode: null,
+        memberIds,
+        members,
         lastMessage: null,
         createdBy: currentUser.uid,
         createdAt: now,
@@ -364,39 +449,42 @@ export function createFirebaseBackend(): ChatBackend {
       };
 
       const roomRef = await addDoc(collection(db, 'rooms'), roomPayload);
-
-      // Register invite lookup document
-      await setDoc(doc(db, 'invites', inviteCode), {
-        roomId: roomRef.id,
-        groupName: cleanName,
-        createdBy: currentUser.uid,
-        createdAt: now,
-      });
-
       return { id: roomRef.id, ...roomPayload };
     },
 
-    async joinGroupByCode(currentUser, inviteCode) {
+    async addMemberToGroupByEmail(roomId, targetEmail) {
       const { db } = getFirebaseServices();
-      const code = inviteCode.trim().toUpperCase();
-      if (code.length < 6) {
-        throw new Error('请输入有效的 6 位邀请码 / Enter a valid 6-character invite code');
+      const normalized = targetEmail.trim().toLowerCase();
+      if (!normalized) {
+        throw new Error('请输入对方注册邮箱');
       }
 
-      const inviteSnap = await getDoc(doc(db, 'invites', code));
-      if (!inviteSnap.exists()) {
-        throw new Error('邀请码不存在或已失效 / Invite code not found');
+      const userSnap = await getDocs(
+        query(collection(db, 'users'), where('email', '==', normalized), limit(1)),
+      );
+      if (userSnap.empty) {
+        throw new Error('未找到该邮箱对应的注册用户');
       }
 
-      const { roomId } = inviteSnap.data() as { roomId: string };
+      const targetDoc = userSnap.docs[0];
+      const targetUser = targetDoc.data() as UserProfile;
       const roomRef = doc(db, 'rooms', roomId);
-      const now = serverTimestamp();
+      const roomSnap = await getDoc(roomRef);
+      if (!roomSnap.exists()) {
+        throw new Error('群聊不存在');
+      }
 
+      const roomData = roomSnap.data() as Omit<ChatRoom, 'id'>;
+      if (roomData.memberIds.includes(targetDoc.id)) {
+        throw new Error(`${targetUser.displayName || normalized} 已经在群聊中`);
+      }
+
+      const now = serverTimestamp();
       await updateDoc(roomRef, {
-        memberIds: arrayUnion(currentUser.uid),
-        [`members.${currentUser.uid}`]: {
-          displayName: currentUser.displayName,
-          photoURL: currentUser.photoURL,
+        memberIds: arrayUnion(targetDoc.id),
+        [`members.${targetDoc.id}`]: {
+          displayName: targetUser.displayName || normalized,
+          photoURL: targetUser.photoURL ?? null,
           role: 'member',
           joinedAt: now,
         },

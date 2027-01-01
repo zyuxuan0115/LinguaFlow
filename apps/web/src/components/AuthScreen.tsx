@@ -108,16 +108,16 @@ export function AuthScreen({
                 <div>
                   <div className="font-medium text-white">用户自带 Key（BYOK）</div>
                   <div className="text-slate-400 text-xs">
-                    API Key 仅保存在你的本地浏览器，绝不上传服务器，谁看谁付自己的 Token。
+                    API Key 绑定你的个人账号私有配置（仅本人可读），换设备登录自动同步，谁看谁付自己的 Token。
                   </div>
                 </div>
               </div>
               <div className="flex items-start gap-3">
                 <Users className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-medium text-white">双人私聊 & 群聊邀请码</div>
+                  <div className="font-medium text-white">双人私聊 & 邮箱一键拉群</div>
                   <div className="text-slate-400 text-xs">
-                    基于 Firebase Auth + Cloud Firestore 实时同步，支持 6 位群邀请码一键入群。
+                    基于 Firebase Auth + Cloud Firestore 实时同步，直接通过邮箱邀请好友加入群聊。
                   </div>
                 </div>
               </div>

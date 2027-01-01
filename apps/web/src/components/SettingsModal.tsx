@@ -27,7 +27,7 @@ interface SettingsModalProps {
   preferredLanguage: string;
   onChangePreferredLanguage: (lang: string) => Promise<void>;
   settings: ByokSettings;
-  onSaveSettings: (next: ByokSettings) => void;
+  onSaveSettings: (next: ByokSettings) => Promise<void>;
   tokenUsage: TokenUsage;
   onResetTokenUsage: (usage: TokenUsage) => void;
 }
@@ -123,8 +123,9 @@ export function SettingsModal({
 
   const handleSave = async () => {
     setSaving(true);
+    setTestResult(null);
     try {
-      onSaveSettings({
+      await onSaveSettings({
         apiKey: apiKey.trim(),
         model: model.trim() || DEFAULT_GEMINI_MODEL,
         autoTranslate,
@@ -133,6 +134,11 @@ export function SettingsModal({
         await onChangePreferredLanguage(language);
       }
       onClose();
+    } catch (err) {
+      setTestResult({
+        ok: false,
+        message: err instanceof Error ? err.message : '保存设置失败',
+      });
     } finally {
       setSaving(false);
     }
@@ -191,7 +197,7 @@ export function SettingsModal({
         <div>
           <div className="flex items-center justify-between mb-1.5">
             <label className="text-xs font-medium text-slate-300">
-              你的 Gemini API Key（仅保存在本地设备）
+              你的 Gemini API Key（绑定当前账号，跨设备同步）
             </label>
             <a
               href="https://aistudio.google.com/apikey"
@@ -226,7 +232,7 @@ export function SettingsModal({
             </button>
           </div>
           <p className="mt-1.5 text-[11px] text-slate-400">
-            你的 API Key 只会直接发往 Google Gemini API，绝不会上传到 Firebase 或其他服务器。
+            保存在你当前账号的私有加密配置中（仅你本人可读、其他用户无法访问），换设备登录无需重复填写；不同账号也可填写同一个 Key。
           </p>
         </div>
 

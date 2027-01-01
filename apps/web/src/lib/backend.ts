@@ -1,4 +1,9 @@
-import type { ChatMessage, ChatRoom, UserProfile } from '@linguaflow/core';
+import type {
+  ByokSettings,
+  ChatMessage,
+  ChatRoom,
+  UserProfile,
+} from '@linguaflow/core';
 
 export type BackendMode = 'firebase' | 'demo';
 
@@ -15,6 +20,11 @@ export interface ChatBackend {
   signInWithGoogle(preferredLanguage: string): Promise<UserProfile>;
   signOut(): Promise<void>;
   updatePreferredLanguage(uid: string, language: string): Promise<void>;
+  subscribeByokSettings(
+    uid: string,
+    callback: (settings: ByokSettings) => void,
+  ): () => void;
+  saveByokSettings(uid: string, settings: ByokSettings): Promise<void>;
   subscribeRooms(
     uid: string,
     callback: (rooms: ChatRoom[]) => void,
@@ -32,10 +42,11 @@ export interface ChatBackend {
   createGroupRoom(
     currentUser: UserProfile,
     groupName: string,
+    memberEmails?: string[],
   ): Promise<ChatRoom>;
-  joinGroupByCode(
-    currentUser: UserProfile,
-    inviteCode: string,
+  addMemberToGroupByEmail(
+    roomId: string,
+    targetEmail: string,
   ): Promise<ChatRoom>;
   sendMessage(params: {
     roomId: string;

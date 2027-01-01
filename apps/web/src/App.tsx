@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  DEFAULT_GEMINI_MODEL,
   getLanguageOption,
   type ByokSettings,
   type ChatMessage,
@@ -27,11 +28,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { isFirebaseConfigured, type BackendMode } from './lib/backend';
 import { createDemoBackend } from './lib/demoBackend';
 import { createFirebaseBackend } from './lib/firebaseBackend';
-import {
-  loadByokSettings,
-  loadTokenUsage,
-  saveByokSettings,
-} from './lib/storage';
+import { loadTokenUsage } from './lib/storage';
 
 export function App() {
   const firebaseReady = isFirebaseConfigured();
@@ -51,9 +48,11 @@ export function App() {
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const [settings, setSettings] = useState<ByokSettings>(() =>
-    loadByokSettings(),
-  );
+  const [settings, setSettings] = useState<ByokSettings>({
+    apiKey: '',
+    model: DEFAULT_GEMINI_MODEL,
+    autoTranslate: true,
+  });
   const [tokenUsage, setTokenUsage] = useState<TokenUsage>(() =>
     loadTokenUsage(),
   );
@@ -86,6 +85,19 @@ export function App() {
     return unsub;
   }, [backend]);
 
+  // Per-user BYOK settings subscription (synced across devices, isolated per user)
+  useEffect(() => {
+    if (!user) {
+      setSettings({
+        apiKey: '',
+        model: DEFAULT_GEMINI_MODEL,
+        autoTranslate: true,
+      });
+      return;
+    }
+    return backend.subscribeByokSettings(user.uid, setSettings);
+  }, [backend, user?.uid]);
+
   // Rooms subscription
   useEffect(() => {
     if (!user) {
@@ -111,10 +123,14 @@ export function App() {
     return backend.subscribeMessages(activeRoomId, setMessages);
   }, [backend, activeRoomId]);
 
-  const handleSaveSettings = useCallback((next: ByokSettings) => {
-    saveByokSettings(next);
-    setSettings(next);
-  }, []);
+  const handleSaveSettings = useCallback(
+    async (next: ByokSettings) => {
+      if (!user) return;
+      await backend.saveByokSettings(user.uid, next);
+      setSettings(next);
+    },
+    [backend, user],
+  );
 
   const handleChangePreferredLanguage = useCallback(
     async (lang: string) => {
@@ -180,12 +196,12 @@ export function App() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setNewRoomOpen(true)}
-              className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
-              title="新建群聊 / 私聊 / 邀请码入群"
+              className="w-8 h-8 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition cursor-pointer shrink-0"
+              title="新建群聊 / 私聊"
               aria-label="新建群聊或私聊"
             >
               <Plus className="w-4 h-4" />
@@ -193,7 +209,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
               title="收起侧边栏"
               aria-label="收起侧边栏"
             >
@@ -315,6 +331,9 @@ export function App() {
           onSendMessage={(text) =>
             backend.sendMessage({ roomId: activeRoom.id, sender: user, text })
           }
+          onInviteMemberByEmail={async (email) => {
+            await backend.addMemberToGroupByEmail(activeRoom.id, email);
+          }}
           onOpenSettings={() => setSettingsOpen(true)}
           onTokenUsageUpdate={setTokenUsage}
         />
@@ -326,11 +345,11 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
                   title="展开侧边栏"
                   aria-label="展开侧边栏"
                 >
-                  <PanelLeftOpen className="w-5 h-5" />
+                  <PanelLeftOpen className="w-4 h-4" />
                 </button>
               )}
               <span className="font-semibold text-white">LinguaFlow</span>

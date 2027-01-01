@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ChatRoom, UserProfile } from '@linguaflow/core';
-import { Hash, MessageSquarePlus, UserPlus, X } from 'lucide-react';
+import { Hash, MessageSquarePlus, X } from 'lucide-react';
 import type { ChatBackend } from '../lib/backend';
 
 interface NewRoomModalProps {
@@ -19,9 +19,9 @@ export function NewRoomModal({
   onRoomReady,
 }: NewRoomModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [tab, setTab] = useState<'group' | 'join' | 'dm'>('group');
+  const [tab, setTab] = useState<'group' | 'dm'>('group');
   const [groupName, setGroupName] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
+  const [memberEmailsText, setMemberEmailsText] = useState('');
   const [targetEmail, setTargetEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,11 +44,13 @@ export function NewRoomModal({
     try {
       let room: ChatRoom;
       if (tab === 'group') {
-        room = await backend.createGroupRoom(currentUser, groupName);
+        const emails = memberEmailsText
+          .split(/[\s,;，；]+/)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        room = await backend.createGroupRoom(currentUser, groupName, emails);
         setGroupName('');
-      } else if (tab === 'join') {
-        room = await backend.joinGroupByCode(currentUser, inviteCode);
-        setInviteCode('');
+        setMemberEmailsText('');
       } else {
         room = await backend.createDirectMessage(currentUser, targetEmail);
         setTargetEmail('');
@@ -72,7 +74,7 @@ export function NewRoomModal({
       className="m-auto w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl"
     >
       <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
-        <div className="font-semibold text-white">新建会话 / 加入群聊</div>
+        <div className="font-semibold text-white">新建群聊 / 发起私聊</div>
         <button
           type="button"
           onClick={onClose}
@@ -84,7 +86,7 @@ export function NewRoomModal({
       </div>
 
       <div className="p-5">
-        <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-950 p-1 mb-5 border border-slate-800 text-xs">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 mb-5 border border-slate-800 text-xs">
           <button
             type="button"
             onClick={() => {
@@ -99,21 +101,6 @@ export function NewRoomModal({
           >
             <Hash className="w-3.5 h-3.5" />
             创建群聊
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab('join');
-              setError(null);
-            }}
-            className={`py-2 rounded-md font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
-              tab === 'join'
-                ? 'bg-indigo-600 text-white'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            邀请码入群
           </button>
           <button
             type="button"
@@ -133,44 +120,39 @@ export function NewRoomModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {tab === 'group' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                群聊名称
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={80}
-                value={groupName}
-                onChange={(e) => setGroupName(e.target.value)}
-                placeholder="例如：Tokyo Trip / Product Sync"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-              />
-              <p className="mt-1.5 text-[11px] text-slate-400">
-                创建后会自动生成 6 位邀请码，分享给朋友即可跨语言畅聊。
-              </p>
-            </div>
-          )}
-
-          {tab === 'join' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                6 位群邀请码
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={16}
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                placeholder="例如：DEMO26"
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm font-mono uppercase tracking-widest text-white focus:outline-none focus:border-indigo-500"
-              />
-            </div>
-          )}
-
-          {tab === 'dm' && (
+          {tab === 'group' ? (
+            <>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  群聊名称
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  placeholder="例如：Tokyo Trip / Product Sync"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">
+                  邀请成员邮箱（选填）
+                </label>
+                <textarea
+                  rows={3}
+                  value={memberEmailsText}
+                  onChange={(e) => setMemberEmailsText(e.target.value)}
+                  placeholder="friend1@example.com, friend2@example.com"
+                  className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 resize-none"
+                />
+                <p className="mt-1.5 text-[11px] text-slate-400">
+                  支持输入多个已注册邮箱（逗号或换行分隔），也可以建群后随时在群内继续通过邮箱邀请。
+                </p>
+              </div>
+            </>
+          ) : (
             <div>
               <label className="block text-xs font-medium text-slate-300 mb-1.5">
                 对方注册邮箱

@@ -16,15 +16,13 @@ rules_version = '2';
 //   - updatedAt: timestamp (required)
 //   * API keys and extraneous fields are strictly forbidden via hasOnly().
 //
-// Collection: invites
-// Document ID: {inviteCode} (6..16 chars)
+// Subcollection: users/{uid}/private
+// Document ID: 'settings' (strictly owner-only BYOK Gemini settings)
 // Fields:
-//   - roomId: string (required, 1..128 chars)
-//   - groupName: string (required, 1..80 chars)
-//   - createdBy: string (required, 1..128 chars, must match request.auth.uid)
-//   - createdAt: timestamp (required)
-//   * Documents are immutable after creation (update: false).
-//   * list is denied to prevent invite code enumeration; get allowed for authenticated users.
+//   - apiKey: string (required, 0..256 chars; empty string allowed when cleared)
+//   - model: string (required, 1..120 chars)
+//   - autoTranslate: bool (required)
+//   - updatedAt: timestamp (required)
 //
 // Collection: rooms
 // Document ID: {roomId}
@@ -32,8 +30,8 @@ rules_version = '2';
 //   - type: string (required, 'dm' | 'group', immutable)
 //   - name: string (required, 0..80 chars; 1..80 chars for 'group')
 //   - dmKey: string | null (required key, 1..256 chars or null, immutable)
-//   - inviteCode: string | null (required key, 6..16 chars or null, immutable)
-//   - memberIds: list<string> (required, size 1..100; size == 2 for 'dm', >= 1 for 'group')
+//   - inviteCode: string | null (required key, null for new rooms or 6..16 chars for legacy rooms, immutable)
+//   - memberIds: list<string> (required, size 1..100; size == 2 for 'dm', 1..50 on 'group' create)
 //   - members: map<uid, MemberEntry> (required, size == memberIds.size(), keys match memberIds)
 //       MemberEntry: { displayName: string (1..80), photoURL: string|null, role: 'owner'|'member', joinedAt: timestamp }
 //   - lastMessage: map | null (required key)
@@ -78,14 +76,6 @@ service cloud.firestore {
     function uidNotModified() {
       return !('uid' in request.resource.data) ||
         request.resource.data.uid == resource.data.uid;
-    }
-
-    function hasOnlyAllowedFields(fields) {
-      return request.resource.data.keys().hasOnly(fields);
-    }
-
-    function hasRequiredFields(fields) {
-      return request.resource.data.keys().hasAll(fields);
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -146,19 +136,20 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    function isValidInvite(data) {
+    function isValidPrivateSettings(data) {
       let allowedFields = [
-        'roomId',
-        'groupName',
-        'createdBy',
-        'createdAt'
+        'apiKey',
+        'model',
+        'autoTranslate',
+        'updatedAt'
       ];
       return data.keys().hasOnly(allowedFields) &&
         data.keys().hasAll(allowedFields) &&
-        isValidString(data.roomId, 1, 128) &&
-        isValidString(data.groupName, 1, 80) &&
-        isValidString(data.createdBy, 1, 128) &&
-        data.createdAt is timestamp;
+        data.apiKey is string &&
+        data.apiKey.size() <= 256 &&
+        isValidString(data.model, 1, 120) &&
+        data.autoTranslate is bool &&
+        data.updatedAt is timestamp;
     }
 
     function isValidMemberEntry(entry) {
@@ -254,7 +245,7 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
-    // Room update helper: Branch A (existing member updates)
+    // Room update helper: Branch A (existing member updates: metadata, rename, self-leave)
     function isValidMemberRoomUpdate() {
       let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
       let isLastMessageSenderValid = !changedKeys.hasAny(['lastMessage']) ||
@@ -283,20 +274,25 @@ service cloud.firestore {
         (isMetadataUpdate || isOwnerRenameUpdate || isMemberLeaveUpdate);
     }
 
-    // Room update helper: Branch B (joining a group via valid invite)
-    function isValidInviteJoinUpdate() {
+    // Room update helper: Branch B (existing group member adding a new member by email)
+    function isValidAddMemberUpdate() {
       let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let membersDiff = request.resource.data.members.diff(resource.data.members);
+      let newUid = request.resource.data.memberIds[request.resource.data.memberIds.size() - 1];
+
       return resource.data.type == 'group' &&
-        resource.data.inviteCode is string &&
-        exists(/databases/$(database)/documents/invites/$(resource.data.inviteCode)) &&
-        !(request.auth.uid in resource.data.memberIds) &&
-        request.auth.uid in request.resource.data.memberIds &&
+        request.auth.uid in resource.data.memberIds &&
         changedKeys.hasOnly(['memberIds', 'members', 'updatedAt']) &&
         request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
         request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
-        request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid]) &&
-        isValidMemberEntry(request.resource.data.members[request.auth.uid]) &&
-        request.resource.data.members[request.auth.uid].role == 'member';
+        !(newUid in resource.data.memberIds) &&
+        request.resource.data.members.size() == resource.data.members.size() + 1 &&
+        membersDiff.addedKeys().size() == 1 &&
+        membersDiff.addedKeys().hasOnly([newUid]) &&
+        membersDiff.removedKeys().size() == 0 &&
+        membersDiff.changedKeys().size() == 0 &&
+        isValidMemberEntry(request.resource.data.members[newUid]) &&
+        request.resource.data.members[newUid].role == 'member';
     }
 
     // ===============================================================
@@ -314,23 +310,18 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
         isValidUser(request.resource.data, uid);
       allow delete: if false;
+
+      // 1a. Strictly owner-only private settings (e.g., BYOK Gemini API key)
+      match /private/{docId} {
+        allow read: if isOwner(uid) && docId == 'settings';
+        allow create, update: if isOwner(uid) &&
+          docId == 'settings' &&
+          isValidPrivateSettings(request.resource.data);
+        allow delete: if isOwner(uid) && docId == 'settings';
+      }
     }
 
-    // 2. Group invite codes (exact lookup only, no list enumeration, immutable)
-    match /invites/{inviteCode} {
-      allow get: if isAuthenticated();
-      allow list: if false;
-      allow create: if isAuthenticated() &&
-        inviteCode.size() >= 6 &&
-        inviteCode.size() <= 16 &&
-        request.resource.data.createdBy == request.auth.uid &&
-        isValidInvite(request.resource.data);
-      allow update: if false;
-      allow delete: if isAuthenticated() &&
-        resource.data.createdBy == request.auth.uid;
-    }
-
-    // 3. Chat rooms (DMs and groups)
+    // 2. Chat rooms (DMs and groups)
     match /rooms/{roomId} {
       allow read: if isAuthenticated() &&
         request.auth.uid in resource.data.memberIds;
@@ -339,15 +330,21 @@ service cloud.firestore {
         request.resource.data.createdBy == request.auth.uid &&
         request.auth.uid in request.resource.data.memberIds &&
         isValidRoom(request.resource.data) &&
-        isValidMemberEntry(request.resource.data.members[request.auth.uid]);
+        isValidMemberEntry(request.resource.data.members[request.auth.uid]) &&
+        request.resource.data.members[request.auth.uid].role == 'owner' &&
+        (
+          request.resource.data.type == 'dm' ||
+          (request.resource.data.type == 'group' &&
+            request.resource.data.memberIds.size() <= 50)
+        );
 
       allow update: if isAuthenticated() &&
         isValidRoom(request.resource.data) &&
-        (isValidMemberRoomUpdate() || isValidInviteJoinUpdate());
+        (isValidMemberRoomUpdate() || isValidAddMemberUpdate());
 
       allow delete: if false;
 
-      // 4. Room messages (immutable, member-only read/create)
+      // 3. Room messages (immutable, member-only read/create)
       match /messages/{messageId} {
         allow read: if isAuthenticated() &&
           isRoomMember(roomId);

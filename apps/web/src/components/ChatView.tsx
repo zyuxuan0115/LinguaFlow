@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import {
   getLanguageOption,
   type ByokSettings,
@@ -9,8 +15,7 @@ import {
 } from '@linguaflow/core';
 import {
   AlertTriangle,
-  Check,
-  Copy,
+  CheckCircle2,
   Hash,
   KeyRound,
   Languages,
@@ -18,7 +23,9 @@ import {
   PanelLeftOpen,
   Send,
   User,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { useAutoTranslate } from '../hooks/useAutoTranslate';
 
@@ -30,6 +37,7 @@ interface ChatViewProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   onSendMessage: (text: string) => Promise<void>;
+  onInviteMemberByEmail: (email: string) => Promise<void>;
   onOpenSettings: () => void;
   onTokenUsageUpdate: (usage: TokenUsage) => void;
 }
@@ -51,16 +59,24 @@ export function ChatView({
   sidebarOpen,
   onToggleSidebar,
   onSendMessage,
+  onInviteMemberByEmail,
   onOpenSettings,
   onTokenUsageUpdate,
 }: ChatViewProps) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [inviteFeedback, setInviteFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
   const [revealedOriginalIds, setRevealedOriginalIds] = useState<Set<string>>(
     new Set(),
   );
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inviteDialogRef = useRef<HTMLDialogElement>(null);
 
   const { translations, translatingIds, error, clearError } = useAutoTranslate({
     messages,
@@ -73,6 +89,40 @@ export function ChatView({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, room.id]);
+
+  useEffect(() => {
+    const dialog = inviteDialogRef.current;
+    if (!dialog) return;
+    if (inviteOpen && !dialog.open) {
+      setInviteFeedback(null);
+      dialog.showModal();
+    } else if (!inviteOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [inviteOpen]);
+
+  const handleInviteSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = inviteEmail.trim();
+    if (!cleanEmail || inviting) return;
+    setInviting(true);
+    setInviteFeedback(null);
+    try {
+      await onInviteMemberByEmail(cleanEmail);
+      setInviteEmail('');
+      setInviteFeedback({
+        ok: true,
+        message: `已将 ${cleanEmail} 加入群聊！`,
+      });
+    } catch (err) {
+      setInviteFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : '邀请失败',
+      });
+    } finally {
+      setInviting(false);
+    }
+  };
 
   const handleSend = async () => {
     const trimmed = draft.trim();
@@ -102,13 +152,6 @@ export function ChatView({
     });
   };
 
-  const copyInviteCode = async () => {
-    if (!room.inviteCode) return;
-    await navigator.clipboard.writeText(room.inviteCode);
-    setCopiedCode(true);
-    window.setTimeout(() => setCopiedCode(false), 1800);
-  };
-
   const targetLang = getLanguageOption(currentUser.preferredLanguage);
   const hasApiKey = Boolean(settings.apiKey.trim());
 
@@ -121,11 +164,11 @@ export function ChatView({
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="p-2 -ml-1 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/60 text-slate-300 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
               title="展开侧边栏"
               aria-label="展开侧边栏"
             >
-              <PanelLeftOpen className="w-5 h-5" />
+              <PanelLeftOpen className="w-4 h-4" />
             </button>
           )}
           <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
@@ -153,22 +196,15 @@ export function ChatView({
           </div>
         </div>
 
-        {room.type === 'group' && room.inviteCode && (
+        {room.type === 'group' && (
           <button
             type="button"
-            onClick={copyInviteCode}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition cursor-pointer shrink-0"
-            title="复制群聊邀请码"
+            onClick={() => setInviteOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition cursor-pointer shrink-0"
+            title="通过邮箱邀请成员加入群聊"
           >
-            <span className="text-slate-400 font-sans">邀请码</span>
-            <span className="font-semibold tracking-wider text-indigo-300">
-              {room.inviteCode}
-            </span>
-            {copiedCode ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-slate-400" />
-            )}
+            <UserPlus className="w-3.5 h-3.5 text-indigo-300" />
+            <span>邀请成员</span>
           </button>
         )}
       </header>
@@ -328,6 +364,97 @@ export function ChatView({
           </button>
         </div>
       </div>
+
+      {/* Group Members & Email Invite Dialog */}
+      {room.type === 'group' && (
+        <dialog
+          ref={inviteDialogRef}
+          onClose={() => setInviteOpen(false)}
+          onClick={(e) => {
+            if (e.target === inviteDialogRef.current) setInviteOpen(false);
+          }}
+          className="m-auto w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-0 text-slate-100 shadow-2xl"
+        >
+          <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+            <div className="flex items-center gap-2 font-semibold text-white">
+              <UserPlus className="w-4 h-4 text-indigo-400" />
+              群成员与邮箱邀请 ({room.memberIds.length})
+            </div>
+            <button
+              type="button"
+              onClick={() => setInviteOpen(false)}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+              aria-label="关闭"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-5">
+            <form onSubmit={handleInviteSubmit} className="space-y-3">
+              <label className="block text-xs font-medium text-slate-300">
+                输入已注册用户的邮箱，直接拉入本群
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="email"
+                  required
+                  value={inviteEmail}
+                  onChange={(e) => setInviteEmail(e.target.value)}
+                  placeholder="friend@example.com"
+                  className="flex-1 rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="submit"
+                  disabled={inviting}
+                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-medium text-white cursor-pointer shrink-0"
+                >
+                  {inviting ? '添加中...' : '邀请'}
+                </button>
+              </div>
+              {inviteFeedback && (
+                <div
+                  className={`rounded-lg px-3 py-2 text-xs flex items-center gap-2 ${
+                    inviteFeedback.ok
+                      ? 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-200'
+                      : 'bg-rose-500/15 border border-rose-500/30 text-rose-200'
+                  }`}
+                >
+                  {inviteFeedback.ok && (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                  )}
+                  <span>{inviteFeedback.message}</span>
+                </div>
+              )}
+            </form>
+
+            <div>
+              <div className="text-xs font-medium text-slate-400 mb-2">
+                当前成员
+              </div>
+              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                {room.memberIds.map((uid) => {
+                  const info = room.members?.[uid];
+                  return (
+                    <div
+                      key={uid}
+                      className="flex items-center justify-between rounded-lg bg-slate-950/60 border border-slate-800/80 px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-slate-200 truncate">
+                        {info?.displayName || uid}
+                        {uid === currentUser.uid ? ' (我)' : ''}
+                      </span>
+                      <span className="text-[11px] text-slate-400 shrink-0 ml-2">
+                        {info?.role === 'owner' ? '群主' : '成员'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </dialog>
+      )}
     </div>
   );
 }

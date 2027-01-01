@@ -1,7 +1,8 @@
 import {
+  DEFAULT_GEMINI_MODEL,
   DEFAULT_LANGUAGE,
-  generateInviteCode,
   makeDmKey,
+  type ByokSettings,
   type ChatMessage,
   type ChatRoom,
   type UserProfile,
@@ -14,6 +15,7 @@ const CHANNEL_NAME = 'linguaflow-demo-sync';
 
 interface DemoDb {
   users: Record<string, UserProfile>;
+  userSettings?: Record<string, ByokSettings>;
   rooms: Record<string, ChatRoom>;
   messages: Record<string, ChatMessage[]>;
 }
@@ -267,6 +269,34 @@ export function createDemoBackend(): ChatBackend {
       }
     },
 
+    subscribeByokSettings(uid, callback) {
+      const emit = () => {
+        const db = readDb();
+        const saved = db.userSettings?.[uid];
+        callback(
+          saved ?? {
+            apiKey: '',
+            model: DEFAULT_GEMINI_MODEL,
+            autoTranslate: true,
+          },
+        );
+      };
+      listeners.add(emit);
+      emit();
+      return () => listeners.delete(emit);
+    },
+
+    async saveByokSettings(uid, settings) {
+      const db = readDb();
+      if (!db.userSettings) db.userSettings = {};
+      db.userSettings[uid] = {
+        apiKey: settings.apiKey.trim(),
+        model: settings.model.trim() || DEFAULT_GEMINI_MODEL,
+        autoTranslate: Boolean(settings.autoTranslate),
+      };
+      writeDb(db);
+    },
+
     subscribeRooms(uid, callback) {
       const emit = () => {
         const db = readDb();
@@ -341,26 +371,59 @@ export function createDemoBackend(): ChatBackend {
       return room;
     },
 
-    async createGroupRoom(currentUser, groupName) {
+    async createGroupRoom(currentUser, groupName, memberEmails = []) {
       const db = readDb();
       const cleanName = groupName.trim();
       if (!cleanName) throw new Error('请输入群聊名称');
       const now = Date.now();
+      const memberIds: string[] = [currentUser.uid];
+      const members: ChatRoom['members'] = {
+        [currentUser.uid]: {
+          displayName: currentUser.displayName,
+          photoURL: null,
+          role: 'owner',
+          joinedAt: now,
+        },
+      };
+
+      const normalizedEmails = Array.from(
+        new Set(
+          memberEmails
+            .map((e) => e.trim().toLowerCase())
+            .filter((e) => e && e !== currentUser.email.toLowerCase()),
+        ),
+      );
+      const missing: string[] = [];
+      for (const email of normalizedEmails) {
+        const target = Object.values(db.users).find(
+          (u) => u.email.toLowerCase() === email,
+        );
+        if (!target) {
+          missing.push(email);
+          continue;
+        }
+        if (!memberIds.includes(target.uid)) {
+          memberIds.push(target.uid);
+          members[target.uid] = {
+            displayName: target.displayName,
+            photoURL: null,
+            role: 'member',
+            joinedAt: now,
+          };
+        }
+      }
+      if (missing.length > 0) {
+        throw new Error(`未找到以下用户：${missing.join(', ')}`);
+      }
+
       const room: ChatRoom = {
         id: `grp-${now}`,
         type: 'group',
         name: cleanName,
         dmKey: null,
-        inviteCode: generateInviteCode(6),
-        memberIds: [currentUser.uid],
-        members: {
-          [currentUser.uid]: {
-            displayName: currentUser.displayName,
-            photoURL: null,
-            role: 'owner',
-            joinedAt: now,
-          },
-        },
+        inviteCode: null,
+        memberIds,
+        members,
         lastMessage: null,
         createdBy: currentUser.uid,
         createdAt: now,
@@ -372,24 +435,31 @@ export function createDemoBackend(): ChatBackend {
       return room;
     },
 
-    async joinGroupByCode(currentUser, inviteCode) {
+    async addMemberToGroupByEmail(roomId, targetEmail) {
       const db = readDb();
-      const code = inviteCode.trim().toUpperCase();
-      const room = Object.values(db.rooms).find(
-        (r) => r.type === 'group' && r.inviteCode === code,
+      const normalized = targetEmail.trim().toLowerCase();
+      const target = Object.values(db.users).find(
+        (u) => u.email.toLowerCase() === normalized,
       );
-      if (!room) throw new Error('邀请码不存在');
-      if (!room.memberIds.includes(currentUser.uid)) {
-        room.memberIds.push(currentUser.uid);
-        room.members[currentUser.uid] = {
-          displayName: currentUser.displayName,
-          photoURL: null,
-          role: 'member',
-          joinedAt: Date.now(),
-        };
-        room.updatedAt = Date.now();
-        writeDb(db);
+      if (!target) {
+        throw new Error(
+          '未找到该用户。Demo 预设账号：alice@demo.local, bob@demo.local, kenji@demo.local',
+        );
       }
+      const room = db.rooms[roomId];
+      if (!room) throw new Error('群聊不存在');
+      if (room.memberIds.includes(target.uid)) {
+        throw new Error(`${target.displayName} 已经在群聊中`);
+      }
+      room.memberIds.push(target.uid);
+      room.members[target.uid] = {
+        displayName: target.displayName,
+        photoURL: null,
+        role: 'member',
+        joinedAt: Date.now(),
+      };
+      room.updatedAt = Date.now();
+      writeDb(db);
       return room;
     },
 
