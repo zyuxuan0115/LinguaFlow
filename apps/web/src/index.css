@@ -1,16 +1,20 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --lf-plum: #433E49;
+  --lf-mauve: #928490;
+  --lf-sand: #DBC1AD;
+  --lf-blush: #F3E8EB;
 }
 
-/* Custom subtle scrollbars */
+/* Custom subtle scrollbars matching the palette */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(51 65 85 / 0.7) transparent;
+  scrollbar-color: rgb(146 132 144 / 0.45) transparent;
 }
 
 dialog::backdrop {
-  background: rgb(2 6 23 / 0.72);
+  background: rgb(67 62 73 / 0.42);
   backdrop-filter: blur(4px);
 }

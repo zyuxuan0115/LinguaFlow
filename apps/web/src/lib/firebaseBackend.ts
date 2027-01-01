@@ -36,6 +36,7 @@ import {
   DEFAULT_GEMINI_MODEL,
   DEFAULT_LANGUAGE,
   makeDmKey,
+  resolveSupportedLanguage,
   type ByokSettings,
   type ChatMessage,
   type ChatRoom,
@@ -93,7 +94,7 @@ function toMs(ts: unknown): number {
 async function ensureUserProfile(
   db: Firestore,
   fbUser: FirebaseUser,
-  preferredLanguage = DEFAULT_LANGUAGE,
+  preferredLanguage: string = DEFAULT_LANGUAGE,
   explicitDisplayName?: string,
 ): Promise<UserProfile> {
   const userRef = doc(db, 'users', fbUser.uid);
@@ -119,7 +120,7 @@ async function ensureUserProfile(
       fbUser.email?.split('@')[0] ||
       'User',
     photoURL: fbUser.photoURL ?? null,
-    preferredLanguage,
+    preferredLanguage: resolveSupportedLanguage(preferredLanguage),
   };
 
   await setDoc(userRef, {
