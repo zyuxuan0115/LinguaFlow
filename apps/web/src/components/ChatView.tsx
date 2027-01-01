@@ -366,7 +366,7 @@ export function ChatView({
                   className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                     isMine
                       ? 'bg-[#DBC1AD] text-[#433E49] rounded-br-sm'
-                      : 'bg-[#D8D3D8] text-[#433E49] rounded-bl-sm'
+                      : 'bg-[#26232B] text-[#E2DDE4] border border-[#928490]/25 rounded-bl-sm'
                   }`}
                 >
                   <div className="whitespace-pre-wrap break-words">
@@ -374,7 +374,11 @@ export function ChatView({
                   </div>
 
                   {isTranslating && (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#6E636E]">
+                    <div
+                      className={`mt-1.5 inline-flex items-center gap-1.5 text-[11px] ${
+                        isMine ? 'text-[#6E636E]' : 'text-[#A99FA9]'
+                      }`}
+                    >
                       <Loader2 className="w-3 h-3 animate-spin" />
                       {t.translatingWith(settings.model)}
                     </div>
@@ -385,7 +389,7 @@ export function ChatView({
                       className={`mt-2 pt-1.5 border-t flex items-center justify-between gap-3 text-[11px] ${
                         isMine
                           ? 'border-[#433E49]/15 text-[#5D545E]'
-                          : 'border-[#928490]/25 text-[#7C707D]'
+                          : 'border-[#928490]/25 text-[#A99FA9]'
                       }`}
                     >
                       <span>
@@ -397,7 +401,11 @@ export function ChatView({
                       <button
                         type="button"
                         onClick={() => toggleOriginal(msg.id)}
-                        className="underline hover:text-[#433E49] cursor-pointer font-medium"
+                        className={`underline cursor-pointer font-medium ${
+                          isMine
+                            ? 'hover:text-[#433E49]'
+                            : 'hover:text-[#F3E8EB]'
+                        }`}
                       >
                         {showOriginal ? t.hideOriginal : t.showOriginal}
                       </button>
@@ -409,7 +417,7 @@ export function ChatView({
                       className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words ${
                         isMine
                           ? 'bg-[#433E49]/10 text-[#433E49]'
-                          : 'bg-[#928490]/15 text-[#433E49]'
+                          : 'bg-black/30 text-[#CBC4CE]'
                       }`}
                     >
                       {msg.originalText}
