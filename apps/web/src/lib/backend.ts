@@ -2,6 +2,9 @@ import type {
   ByokSettings,
   ChatMessage,
   ChatRoom,
+  CreateGroupResult,
+  InviteMemberResult,
+  PendingGroupInvite,
   UserProfile,
 } from '@linguaflow/core';
 
@@ -43,11 +46,17 @@ export interface ChatBackend {
     currentUser: UserProfile,
     groupName: string,
     memberEmails?: string[],
-  ): Promise<ChatRoom>;
+  ): Promise<CreateGroupResult>;
   addMemberToGroupByEmail(
     roomId: string,
+    currentUser: UserProfile,
     targetEmail: string,
-  ): Promise<ChatRoom>;
+  ): Promise<InviteMemberResult>;
+  subscribePendingInvites(
+    roomId: string,
+    callback: (invites: PendingGroupInvite[]) => void,
+  ): () => void;
+  cancelPendingInvite(inviteId: string): Promise<void>;
   removeGroupMember(
     roomId: string,
     currentUid: string,

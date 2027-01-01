@@ -92,3 +92,25 @@ export interface ByokSettings {
   model: string;
   autoTranslate: boolean;
 }
+
+export interface PendingGroupInvite {
+  id: string;
+  roomId: string;
+  groupName: string;
+  email: string;
+  invitedByUid: string;
+  invitedByName: string;
+  createdAt?: unknown;
+}
+
+export interface InviteMemberResult {
+  status: 'added' | 'pending_registration';
+  email: string;
+  groupName: string;
+  roomId: string;
+}
+
+export interface CreateGroupResult {
+  room: ChatRoom;
+  pendingEmails: string[];
+}

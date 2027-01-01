@@ -44,6 +44,7 @@ import {
   type ByokSettings,
   type ChatMessage,
   type ChatRoom,
+  type PendingGroupInvite,
   type UserProfile,
 } from '@linguaflow/core';
 import type { ChatBackend } from './backend';
@@ -136,6 +137,48 @@ async function ensureUserProfile(
   return profile;
 }
 
+async function claimPendingInvitesForUser(
+  db: Firestore,
+  user: UserProfile,
+): Promise<void> {
+  const email = user.email.trim().toLowerCase();
+  if (!email) return;
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'pendingInvites'), where('email', '==', email)),
+    );
+    if (snap.empty) return;
+
+    for (const inviteDoc of snap.docs) {
+      const invite = inviteDoc.data() as Omit<PendingGroupInvite, 'id'>;
+      const roomRef = doc(db, 'rooms', invite.roomId);
+      const now = serverTimestamp();
+      try {
+        await updateDoc(roomRef, {
+          memberIds: arrayUnion(user.uid),
+          [`members.${user.uid}`]: {
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+            role: 'member',
+            joinedAt: now,
+          },
+          updatedAt: now,
+        });
+      } catch {
+        // Room may have been deleted or user already in room; still clean up invite
+      }
+      try {
+        await deleteDoc(inviteDoc.ref);
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+  } catch {
+    // Non-fatal: user can still sign in cleanly
+  }
+}
+
 export function createFirebaseBackend(): ChatBackend {
   return {
     mode: 'firebase',
@@ -155,6 +198,7 @@ export function createFirebaseBackend(): ChatBackend {
         }
         try {
           const initial = await ensureUserProfile(db, fbUser);
+          await claimPendingInvitesForUser(db, initial);
           callback(initial);
 
           unsubUserDoc = onSnapshot(doc(db, 'users', fbUser.uid), (snap) => {
@@ -190,12 +234,14 @@ export function createFirebaseBackend(): ChatBackend {
       if (displayName.trim()) {
         await updateProfile(cred.user, { displayName: displayName.trim() });
       }
-      return ensureUserProfile(
+      const profile = await ensureUserProfile(
         db,
         cred.user,
         preferredLanguage,
         displayName.trim(),
       );
+      await claimPendingInvitesForUser(db, profile);
+      return profile;
     },
 
     async signInWithEmail(email, password) {
@@ -205,14 +251,18 @@ export function createFirebaseBackend(): ChatBackend {
         email.trim().toLowerCase(),
         password,
       );
-      return ensureUserProfile(db, cred.user);
+      const profile = await ensureUserProfile(db, cred.user);
+      await claimPendingInvitesForUser(db, profile);
+      return profile;
     },
 
     async signInWithGoogle(preferredLanguage) {
       const { auth, db } = getFirebaseServices();
       const provider = new GoogleAuthProvider();
       const cred = await signInWithPopup(auth, provider);
-      return ensureUserProfile(db, cred.user, preferredLanguage);
+      const profile = await ensureUserProfile(db, cred.user, preferredLanguage);
+      await claimPendingInvitesForUser(db, profile);
+      return profile;
     },
 
     async signOut() {
@@ -412,13 +462,13 @@ export function createFirebaseBackend(): ChatBackend {
         ),
       );
 
-      const missingEmails: string[] = [];
+      const pendingEmails: string[] = [];
       for (const email of normalizedEmails) {
         const snap = await getDocs(
           query(collection(db, 'users'), where('email', '==', email), limit(1)),
         );
         if (snap.empty) {
-          missingEmails.push(email);
+          pendingEmails.push(email);
           continue;
         }
         const targetDoc = snap.docs[0];
@@ -432,12 +482,6 @@ export function createFirebaseBackend(): ChatBackend {
             joinedAt: now,
           };
         }
-      }
-
-      if (missingEmails.length > 0) {
-        throw new Error(
-          `以下邮箱尚未注册 LinguaFlow：${missingEmails.join(', ')}`,
-        );
       }
 
       const roomPayload = {
@@ -455,32 +499,61 @@ export function createFirebaseBackend(): ChatBackend {
       };
 
       const roomRef = await addDoc(collection(db, 'rooms'), roomPayload);
-      return { id: roomRef.id, ...roomPayload };
+
+      // Create pending invites for unregistered emails so they auto-join on sign-up
+      for (const email of pendingEmails) {
+        const inviteId = `${roomRef.id}_${email}`;
+        await setDoc(doc(db, 'pendingInvites', inviteId), {
+          roomId: roomRef.id,
+          groupName: cleanName,
+          email,
+          invitedByUid: currentUser.uid,
+          invitedByName: currentUser.displayName,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      return { room: { id: roomRef.id, ...roomPayload }, pendingEmails };
     },
 
-    async addMemberToGroupByEmail(roomId, targetEmail) {
+    async addMemberToGroupByEmail(roomId, currentUser, targetEmail) {
       const { db } = getFirebaseServices();
       const normalized = targetEmail.trim().toLowerCase();
       if (!normalized) {
-        throw new Error('请输入对方注册邮箱');
+        throw new Error('请输入对方邮箱');
       }
 
-      const userSnap = await getDocs(
-        query(collection(db, 'users'), where('email', '==', normalized), limit(1)),
-      );
-      if (userSnap.empty) {
-        throw new Error('未找到该邮箱对应的注册用户');
-      }
-
-      const targetDoc = userSnap.docs[0];
-      const targetUser = targetDoc.data() as UserProfile;
       const roomRef = doc(db, 'rooms', roomId);
       const roomSnap = await getDoc(roomRef);
       if (!roomSnap.exists()) {
         throw new Error('群聊不存在');
       }
-
       const roomData = roomSnap.data() as Omit<ChatRoom, 'id'>;
+
+      const userSnap = await getDocs(
+        query(collection(db, 'users'), where('email', '==', normalized), limit(1)),
+      );
+
+      if (userSnap.empty) {
+        const inviteId = `${roomId}_${normalized}`;
+        await setDoc(doc(db, 'pendingInvites', inviteId), {
+          roomId,
+          groupName: roomData.name || 'LinguaFlow Group',
+          email: normalized,
+          invitedByUid: currentUser.uid,
+          invitedByName: currentUser.displayName,
+          createdAt: serverTimestamp(),
+        });
+        return {
+          status: 'pending_registration',
+          email: normalized,
+          groupName: roomData.name || 'LinguaFlow Group',
+          roomId,
+        };
+      }
+
+      const targetDoc = userSnap.docs[0];
+      const targetUser = targetDoc.data() as UserProfile;
       if (roomData.memberIds.includes(targetDoc.id)) {
         throw new Error(`${targetUser.displayName || normalized} 已经在群聊中`);
       }
@@ -497,11 +570,36 @@ export function createFirebaseBackend(): ChatBackend {
         updatedAt: now,
       });
 
-      const updatedSnap = await getDoc(roomRef);
       return {
-        id: updatedSnap.id,
-        ...(updatedSnap.data() as Omit<ChatRoom, 'id'>),
+        status: 'added',
+        email: normalized,
+        groupName: roomData.name || 'LinguaFlow Group',
+        roomId,
       };
+    },
+
+    subscribePendingInvites(roomId, callback) {
+      const { db } = getFirebaseServices();
+      const q = query(
+        collection(db, 'pendingInvites'),
+        where('roomId', '==', roomId),
+      );
+      return onSnapshot(
+        q,
+        (snapshot) => {
+          const list: PendingGroupInvite[] = snapshot.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<PendingGroupInvite, 'id'>),
+          }));
+          callback(list);
+        },
+        () => callback([]),
+      );
+    },
+
+    async cancelPendingInvite(inviteId) {
+      const { db } = getFirebaseServices();
+      await deleteDoc(doc(db, 'pendingInvites', inviteId));
     },
 
     async removeGroupMember(roomId, currentUid, targetUid) {

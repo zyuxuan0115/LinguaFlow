@@ -6,6 +6,7 @@ import {
   type ByokSettings,
   type ChatMessage,
   type ChatRoom,
+  type PendingGroupInvite,
   type TokenUsage,
   type UserProfile,
 } from '@linguaflow/core';
@@ -48,6 +49,9 @@ export function App() {
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pendingInvites, setPendingInvites] = useState<PendingGroupInvite[]>(
+    [],
+  );
 
   const [settings, setSettings] = useState<ByokSettings>({
     apiKey: '',
@@ -115,13 +119,22 @@ export function App() {
     });
   }, [backend, user?.uid]);
 
-  // Messages subscription
+  // Messages & pending invites subscriptions
   useEffect(() => {
     if (!activeRoomId) {
       setMessages([]);
+      setPendingInvites([]);
       return;
     }
-    return backend.subscribeMessages(activeRoomId, setMessages);
+    const unsubMsgs = backend.subscribeMessages(activeRoomId, setMessages);
+    const unsubInvites = backend.subscribePendingInvites(
+      activeRoomId,
+      setPendingInvites,
+    );
+    return () => {
+      unsubMsgs();
+      unsubInvites();
+    };
   }, [backend, activeRoomId]);
 
   const handleSaveSettings = useCallback(
@@ -338,6 +351,7 @@ export function App() {
         <ChatView
           room={activeRoom}
           messages={messages}
+          pendingInvites={pendingInvites}
           currentUser={user}
           settings={settings}
           sidebarOpen={sidebarOpen}
@@ -345,9 +359,12 @@ export function App() {
           onSendMessage={(text) =>
             backend.sendMessage({ roomId: activeRoom.id, sender: user, text })
           }
-          onInviteMemberByEmail={async (email) => {
-            await backend.addMemberToGroupByEmail(activeRoom.id, email);
-          }}
+          onInviteMemberByEmail={(email) =>
+            backend.addMemberToGroupByEmail(activeRoom.id, user, email)
+          }
+          onCancelPendingInvite={(inviteId) =>
+            backend.cancelPendingInvite(inviteId)
+          }
           onRemoveGroupMember={(targetUid) =>
             backend.removeGroupMember(activeRoom.id, user.uid, targetUid)
           }

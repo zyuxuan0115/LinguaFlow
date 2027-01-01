@@ -100,6 +100,15 @@ export interface UiStrings {
   deleteGroupConfirmPrompt: string;
   confirmDeleteGroupBtn: string;
   deletingGroupBtn: string;
+  pendingInviteSaved: (email: string) => string;
+  pendingInvitesHeading: string;
+  sendInviteEmailBtn: string;
+  copyInviteLinkBtn: string;
+  copiedLinkBtn: string;
+  cancelInviteBtn: string;
+  invitedSignupBanner: (groupName: string) => string;
+  inviteEmailSubject: (groupName: string) => string;
+  inviteEmailBody: (inviterName: string, groupName: string, link: string) => string;
 
   // New room modal
   newRoomTitle: string;
@@ -240,6 +249,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     deleteGroupConfirmPrompt: '确定要永久删除这个群聊及所有聊天记录吗？此操作不可撤销。',
     confirmDeleteGroupBtn: '确认删除',
     deletingGroupBtn: '删除中...',
+    pendingInviteSaved: (email) =>
+      `${email} 尚未注册。已保存待加入邀请——对方用该邮箱注册后将自动加入本群！`,
+    pendingInvitesHeading: '待注册加入（完成注册后自动入群）',
+    sendInviteEmailBtn: '发邮件邀请',
+    copyInviteLinkBtn: '复制链接',
+    copiedLinkBtn: '已复制',
+    cancelInviteBtn: '撤销',
+    invitedSignupBanner: (group) =>
+      `你受邀加入群聊「${group}」，使用下方邮箱完成注册后将自动加入！`,
+    inviteEmailSubject: (group) => `邀请你加入 LinguaFlow 群聊「${group}」`,
+    inviteEmailBody: (inviter, group, link) =>
+      `你好！${inviter} 邀请你加入 LinguaFlow 跨语言群聊「${group}」。\n\n点击下方链接完成注册后，系统会自动将你加入该群聊：\n${link}`,
 
     newRoomTitle: '新建群聊 / 发起私聊',
     createGroupTab: '创建群聊',
@@ -381,6 +402,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       'Permanently delete this group and all its messages? This cannot be undone.',
     confirmDeleteGroupBtn: 'Confirm Delete',
     deletingGroupBtn: 'Deleting...',
+    pendingInviteSaved: (email) =>
+      `${email} isn't registered yet. Pending invite saved — they will automatically join this group once they sign up!`,
+    pendingInvitesHeading: 'Pending Registration (Auto-joins on Sign-Up)',
+    sendInviteEmailBtn: 'Send Email',
+    copyInviteLinkBtn: 'Copy Link',
+    copiedLinkBtn: 'Copied',
+    cancelInviteBtn: 'Cancel',
+    invitedSignupBanner: (group) =>
+      `You've been invited to "${group}". Finish signing up with the email below to join automatically!`,
+    inviteEmailSubject: (group) => `Join "${group}" on LinguaFlow`,
+    inviteEmailBody: (inviter, group, link) =>
+      `Hi! ${inviter} invited you to join the multilingual group "${group}" on LinguaFlow.\n\nSign up using the link below and you'll be added to the group automatically:\n${link}`,
 
     newRoomTitle: 'New Group / Direct Message',
     createGroupTab: 'Create Group',
@@ -523,6 +556,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       'このグループとすべてのメッセージを完全に削除しますか？元に戻せません。',
     confirmDeleteGroupBtn: '削除を確定',
     deletingGroupBtn: '削除中...',
+    pendingInviteSaved: (email) =>
+      `${email} は未登録です。招待を保存しました。このメールで登録すると自動でグループに参加します！`,
+    pendingInvitesHeading: '登録待ちの招待（登録後に自動参加）',
+    sendInviteEmailBtn: 'メール送信',
+    copyInviteLinkBtn: 'リンクコピー',
+    copiedLinkBtn: 'コピー済み',
+    cancelInviteBtn: '取消',
+    invitedSignupBanner: (group) =>
+      `グループ「${group}」に招待されています。下のメールで登録を完了すると自動で参加します！`,
+    inviteEmailSubject: (group) => `LinguaFlow グループ「${group}」への招待`,
+    inviteEmailBody: (inviter, group, link) =>
+      `${inviter} さんから LinguaFlow グループ「${group}」への招待が届きました。\n\n以下のリンクから登録を完了すると自動で参加します：\n${link}`,
 
     newRoomTitle: '新規グループ / DM',
     createGroupTab: 'グループ作成',
@@ -665,6 +710,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       '이 그룹과 모든 대화 기록을 영구적으로 삭제할까요? 되돌릴 수 없습니다.',
     confirmDeleteGroupBtn: '삭제 확인',
     deletingGroupBtn: '삭제 중...',
+    pendingInviteSaved: (email) =>
+      `${email}님은 아직 미가입 상태입니다. 초대가 저장되었으며, 해당 이메일로 가입하면 자동으로 그룹에 참여됩니다!`,
+    pendingInvitesHeading: '가입 대기 중 (가입 시 자동 참여)',
+    sendInviteEmailBtn: '이메일 보내기',
+    copyInviteLinkBtn: '링크 복사',
+    copiedLinkBtn: '복사됨',
+    cancelInviteBtn: '취소',
+    invitedSignupBanner: (group) =>
+      `"${group}" 그룹에 초대되었습니다. 아래 이메일로 가입을 완료하면 자동으로 참여됩니다!`,
+    inviteEmailSubject: (group) => `LinguaFlow "${group}" 그룹 초대`,
+    inviteEmailBody: (inviter, group, link) =>
+      `${inviter}님이 LinguaFlow 다국어 그룹 "${group}"에 초대했습니다.\n\n아래 링크에서 가입을 완료하면 자동으로 그룹에 참여됩니다:\n${link}`,
 
     newRoomTitle: '새 그룹 / 1:1 채팅',
     createGroupTab: '그룹 만들기',
@@ -807,6 +864,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       '¿Eliminar permanentemente este grupo y todos sus mensajes? Esta acción no se puede deshacer.',
     confirmDeleteGroupBtn: 'Confirmar eliminación',
     deletingGroupBtn: 'Eliminando...',
+    pendingInviteSaved: (email) =>
+      `${email} aún no está registrado. Invitación guardada: se unirá automáticamente al registrarse.`,
+    pendingInvitesHeading: 'Pendientes de registro (se unen al registrarse)',
+    sendInviteEmailBtn: 'Enviar correo',
+    copyInviteLinkBtn: 'Copiar enlace',
+    copiedLinkBtn: 'Copiado',
+    cancelInviteBtn: 'Cancelar',
+    invitedSignupBanner: (group) =>
+      `Te invitaron al grupo "${group}". ¡Completa el registro con tu correo para unirte automáticamente!`,
+    inviteEmailSubject: (group) => `Invitación al grupo "${group}" en LinguaFlow`,
+    inviteEmailBody: (inviter, group, link) =>
+      `¡Hola! ${inviter} te invitó a unirte al grupo "${group}" en LinguaFlow.\n\nRegístrate con este enlace y entrarás automáticamente:\n${link}`,
 
     newRoomTitle: 'Nuevo grupo / Mensaje directo',
     createGroupTab: 'Crear grupo',
@@ -949,6 +1018,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       'Supprimer définitivement ce groupe et tous ses messages ? Cette action est irréversible.',
     confirmDeleteGroupBtn: 'Confirmer',
     deletingGroupBtn: 'Suppression...',
+    pendingInviteSaved: (email) =>
+      `${email} n’est pas encore inscrit. Invitation enregistrée : il rejoindra le groupe automatiquement après inscription !`,
+    pendingInvitesHeading: 'En attente d’inscription (ajout auto)',
+    sendInviteEmailBtn: 'Envoyer un e-mail',
+    copyInviteLinkBtn: 'Copier le lien',
+    copiedLinkBtn: 'Copié',
+    cancelInviteBtn: 'Annuler',
+    invitedSignupBanner: (group) =>
+      `Vous êtes invité à rejoindre « ${group} ». Créez votre compte avec l’e-mail ci-dessous pour y accéder automatiquement !`,
+    inviteEmailSubject: (group) => `Invitation au groupe « ${group} » sur LinguaFlow`,
+    inviteEmailBody: (inviter, group, link) =>
+      `Bonjour ! ${inviter} vous invite à rejoindre le groupe « ${group} » sur LinguaFlow.\n\nInscrivez-vous via ce lien pour rejoindre automatiquement le groupe :\n${link}`,
 
     newRoomTitle: 'Nouveau groupe / Message direct',
     createGroupTab: 'Créer un groupe',
@@ -1091,6 +1172,18 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
       'Diese Gruppe und alle Nachrichten dauerhaft löschen? Dies kann nicht rückgängig gemacht werden.',
     confirmDeleteGroupBtn: 'Endgültig löschen',
     deletingGroupBtn: 'Wird gelöscht...',
+    pendingInviteSaved: (email) =>
+      `${email} ist noch nicht registriert. Einladung gespeichert – nach der Registrierung erfolgt der Beitritt automatisch!`,
+    pendingInvitesHeading: 'Ausstehende Registrierung (Auto-Beitritt)',
+    sendInviteEmailBtn: 'E-Mail senden',
+    copyInviteLinkBtn: 'Link kopieren',
+    copiedLinkBtn: 'Kopiert',
+    cancelInviteBtn: 'Abbrechen',
+    invitedSignupBanner: (group) =>
+      `Du wurdest in die Gruppe „${group}“ eingeladen. Nach der Registrierung trittst du automatisch bei!`,
+    inviteEmailSubject: (group) => `Einladung zur Gruppe „${group}“ auf LinguaFlow`,
+    inviteEmailBody: (inviter, group, link) =>
+      `Hallo! ${inviter} hat dich in die LinguaFlow-Gruppe „${group}“ eingeladen.\n\nRegistriere dich über diesen Link, um automatisch beizutreten:\n${link}`,
 
     newRoomTitle: 'Neue Gruppe / Direktnachricht',
     createGroupTab: 'Gruppe erstellen',

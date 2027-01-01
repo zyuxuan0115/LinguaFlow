@@ -5,6 +5,7 @@ import {
   type ByokSettings,
   type ChatMessage,
   type ChatRoom,
+  type PendingGroupInvite,
   type UserProfile,
 } from '@linguaflow/core';
 import type { ChatBackend } from './backend';
@@ -18,6 +19,7 @@ interface DemoDb {
   userSettings?: Record<string, ByokSettings>;
   rooms: Record<string, ChatRoom>;
   messages: Record<string, ChatMessage[]>;
+  pendingInvites?: Record<string, PendingGroupInvite>;
 }
 
 function seedDemoDb(): DemoDb {
@@ -217,6 +219,25 @@ export function createDemoBackend(): ChatBackend {
           joinedAt: Date.now(),
         };
       }
+      // Auto-claim any pending group invites for this email
+      if (db.pendingInvites) {
+        for (const [id, invite] of Object.entries(db.pendingInvites)) {
+          if (invite.email.toLowerCase() === normalized) {
+            const room = db.rooms[invite.roomId];
+            if (room && !room.memberIds.includes(uid)) {
+              room.memberIds.push(uid);
+              room.members[uid] = {
+                displayName: user.displayName,
+                photoURL: null,
+                role: 'member',
+                joinedAt: Date.now(),
+              };
+              room.updatedAt = Date.now();
+            }
+            delete db.pendingInvites[id];
+          }
+        }
+      }
       writeDb(db);
       setCurrentUid(uid);
       return user;
@@ -393,13 +414,13 @@ export function createDemoBackend(): ChatBackend {
             .filter((e) => e && e !== currentUser.email.toLowerCase()),
         ),
       );
-      const missing: string[] = [];
+      const pendingEmails: string[] = [];
       for (const email of normalizedEmails) {
         const target = Object.values(db.users).find(
           (u) => u.email.toLowerCase() === email,
         );
         if (!target) {
-          missing.push(email);
+          pendingEmails.push(email);
           continue;
         }
         if (!memberIds.includes(target.uid)) {
@@ -411,9 +432,6 @@ export function createDemoBackend(): ChatBackend {
             joinedAt: now,
           };
         }
-      }
-      if (missing.length > 0) {
-        throw new Error(`未找到以下用户：${missing.join(', ')}`);
       }
 
       const room: ChatRoom = {
@@ -432,23 +450,54 @@ export function createDemoBackend(): ChatBackend {
       };
       db.rooms[room.id] = room;
       db.messages[room.id] = [];
+
+      if (!db.pendingInvites) db.pendingInvites = {};
+      for (const email of pendingEmails) {
+        const id = `${room.id}_${email}`;
+        db.pendingInvites[id] = {
+          id,
+          roomId: room.id,
+          groupName: cleanName,
+          email,
+          invitedByUid: currentUser.uid,
+          invitedByName: currentUser.displayName,
+          createdAt: now,
+        };
+      }
+
       writeDb(db);
-      return room;
+      return { room, pendingEmails };
     },
 
-    async addMemberToGroupByEmail(roomId, targetEmail) {
+    async addMemberToGroupByEmail(roomId, currentUser, targetEmail) {
       const db = readDb();
       const normalized = targetEmail.trim().toLowerCase();
+      const room = db.rooms[roomId];
+      if (!room) throw new Error('群聊不存在');
+
       const target = Object.values(db.users).find(
         (u) => u.email.toLowerCase() === normalized,
       );
       if (!target) {
-        throw new Error(
-          '未找到该用户。Demo 预设账号：alice@demo.local, bob@demo.local, kenji@demo.local',
-        );
+        if (!db.pendingInvites) db.pendingInvites = {};
+        const id = `${roomId}_${normalized}`;
+        db.pendingInvites[id] = {
+          id,
+          roomId,
+          groupName: room.name || 'LinguaFlow Group',
+          email: normalized,
+          invitedByUid: currentUser.uid,
+          invitedByName: currentUser.displayName,
+          createdAt: Date.now(),
+        };
+        writeDb(db);
+        return {
+          status: 'pending_registration',
+          email: normalized,
+          groupName: room.name || 'LinguaFlow Group',
+          roomId,
+        };
       }
-      const room = db.rooms[roomId];
-      if (!room) throw new Error('群聊不存在');
       if (room.memberIds.includes(target.uid)) {
         throw new Error(`${target.displayName} 已经在群聊中`);
       }
@@ -461,7 +510,33 @@ export function createDemoBackend(): ChatBackend {
       };
       room.updatedAt = Date.now();
       writeDb(db);
-      return room;
+      return {
+        status: 'added',
+        email: normalized,
+        groupName: room.name || 'LinguaFlow Group',
+        roomId,
+      };
+    },
+
+    subscribePendingInvites(roomId, callback) {
+      const emit = () => {
+        const db = readDb();
+        const list = Object.values(db.pendingInvites ?? {}).filter(
+          (i) => i.roomId === roomId,
+        );
+        callback(list);
+      };
+      listeners.add(emit);
+      emit();
+      return () => listeners.delete(emit);
+    },
+
+    async cancelPendingInvite(inviteId) {
+      const db = readDb();
+      if (db.pendingInvites && db.pendingInvites[inviteId]) {
+        delete db.pendingInvites[inviteId];
+        writeDb(db);
+      }
     },
 
     async removeGroupMember(roomId, currentUid, targetUid) {

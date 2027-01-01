@@ -51,7 +51,12 @@ export function NewRoomModal({
           .split(/[\s,;，；]+/)
           .map((s) => s.trim())
           .filter(Boolean);
-        room = await backend.createGroupRoom(currentUser, groupName, emails);
+        const created = await backend.createGroupRoom(
+          currentUser,
+          groupName,
+          emails,
+        );
+        room = created.room;
         setGroupName('');
         setMemberEmailsText('');
       } else {

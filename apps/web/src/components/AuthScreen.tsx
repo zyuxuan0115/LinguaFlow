@@ -22,8 +22,17 @@ export function AuthScreen({
   mode,
   onSwitchMode,
 }: AuthScreenProps) {
-  const [tab, setTab] = useState<'signin' | 'signup'>('signin');
-  const [email, setEmail] = useState('');
+  const initialParams =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const invitedEmailParam = initialParams?.get('inviteEmail')?.trim() || '';
+  const invitedGroupParam = initialParams?.get('group')?.trim() || '';
+
+  const [tab, setTab] = useState<'signin' | 'signup'>(
+    invitedEmailParam ? 'signup' : 'signin',
+  );
+  const [email, setEmail] = useState(invitedEmailParam);
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [preferredLanguage, setPreferredLanguage] =
@@ -49,6 +58,9 @@ export function AuthScreen({
           displayName,
           preferredLanguage,
         });
+        if (invitedEmailParam && typeof window !== 'undefined') {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
       } else {
         await backend.signInWithEmail(email, password);
       }
@@ -190,6 +202,12 @@ export function AuthScreen({
               </select>
             </div>
           </div>
+
+          {invitedGroupParam && (
+            <div className="mb-4 rounded-xl border border-[var(--lf-modal-success-border)] bg-[var(--lf-modal-success-bg)] p-3 text-xs font-medium text-[var(--lf-modal-fg)] leading-relaxed">
+              {t.invitedSignupBanner(invitedGroupParam)}
+            </div>
+          )}
 
           {!firebaseReady && (
             <div className="mb-5 rounded-xl border border-[var(--lf-modal-border)] bg-[var(--lf-modal-success-bg)] p-3 text-xs text-[var(--lf-modal-fg)] leading-relaxed">

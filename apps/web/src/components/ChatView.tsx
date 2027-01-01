@@ -11,16 +11,21 @@ import {
   type ByokSettings,
   type ChatMessage,
   type ChatRoom,
+  type InviteMemberResult,
+  type PendingGroupInvite,
   type TokenUsage,
   type UserProfile,
 } from '@linguaflow/core';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Hash,
   KeyRound,
   Languages,
   Loader2,
+  Mail,
   PanelLeftOpen,
   Send,
   ShieldCheck,
@@ -37,12 +42,14 @@ import { getUiStrings } from '../lib/i18n';
 interface ChatViewProps {
   room: ChatRoom;
   messages: ChatMessage[];
+  pendingInvites: PendingGroupInvite[];
   currentUser: UserProfile;
   settings: ByokSettings;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   onSendMessage: (text: string) => Promise<void>;
-  onInviteMemberByEmail: (email: string) => Promise<void>;
+  onInviteMemberByEmail: (email: string) => Promise<InviteMemberResult>;
+  onCancelPendingInvite: (inviteId: string) => Promise<void>;
   onRemoveGroupMember: (targetUid: string) => Promise<void>;
   onPromoteGroupMember: (targetUid: string) => Promise<void>;
   onDemoteSelfToMember: () => Promise<void>;
@@ -68,12 +75,14 @@ export function getRoomTitle(
 export function ChatView({
   room,
   messages,
+  pendingInvites,
   currentUser,
   settings,
   sidebarOpen,
   onToggleSidebar,
   onSendMessage,
   onInviteMemberByEmail,
+  onCancelPendingInvite,
   onRemoveGroupMember,
   onPromoteGroupMember,
   onDemoteSelfToMember,
@@ -86,6 +95,7 @@ export function ChatView({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviting, setInviting] = useState(false);
+  const [copiedInviteId, setCopiedInviteId] = useState<string | null>(null);
   const [busyUid, setBusyUid] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deletingGroup, setDeletingGroup] = useState(false);
@@ -126,6 +136,31 @@ export function ChatView({
     }
   }, [inviteOpen]);
 
+  const buildInviteSignupUrl = (email: string, groupName: string) => {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const qs = new URLSearchParams({
+      inviteEmail: email,
+      group: groupName,
+    });
+    return `${base}?${qs.toString()}`;
+  };
+
+  const buildMailtoHref = (email: string, groupName: string) => {
+    const link = buildInviteSignupUrl(email, groupName);
+    const subject = encodeURIComponent(t.inviteEmailSubject(groupName));
+    const body = encodeURIComponent(
+      t.inviteEmailBody(currentUser.displayName, groupName, link),
+    );
+    return `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+  };
+
+  const handleCopyInviteLink = async (invite: PendingGroupInvite) => {
+    const url = buildInviteSignupUrl(invite.email, invite.groupName);
+    await navigator.clipboard.writeText(url);
+    setCopiedInviteId(invite.id);
+    window.setTimeout(() => setCopiedInviteId(null), 1800);
+  };
+
   const handleInviteSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const cleanEmail = inviteEmail.trim();
@@ -133,11 +168,14 @@ export function ChatView({
     setInviting(true);
     setInviteFeedback(null);
     try {
-      await onInviteMemberByEmail(cleanEmail);
+      const result = await onInviteMemberByEmail(cleanEmail);
       setInviteEmail('');
       setInviteFeedback({
         ok: true,
-        message: t.invitedSuccess(cleanEmail),
+        message:
+          result.status === 'pending_registration'
+            ? t.pendingInviteSaved(result.email)
+            : t.invitedSuccess(result.email),
       });
     } catch (err) {
       setInviteFeedback({
@@ -619,6 +657,61 @@ export function ChatView({
                 })}
               </div>
             </div>
+
+            {pendingInvites.length > 0 && (
+              <div>
+                <div className="text-xs font-medium text-[var(--lf-modal-muted)] mb-2">
+                  {t.pendingInvitesHeading} ({pendingInvites.length})
+                </div>
+                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                  {pendingInvites.map((invite) => (
+                    <div
+                      key={invite.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--lf-modal-card)] border border-[var(--lf-modal-border)]/70 px-3 py-2 text-xs"
+                    >
+                      <span className="font-mono text-[11px] text-[var(--lf-modal-fg)] truncate">
+                        {invite.email}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <a
+                          href={buildMailtoHref(invite.email, invite.groupName)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--lf-modal-primary-bg)] hover:bg-[var(--lf-modal-primary-hover)] text-[var(--lf-modal-primary-fg)] text-[11px] font-medium transition"
+                        >
+                          <Mail className="w-3 h-3" />
+                          <span>{t.sendInviteEmailBtn}</span>
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyInviteLink(invite)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--lf-modal-pill-bg)] hover:opacity-80 text-[var(--lf-modal-fg)] text-[11px] font-medium transition cursor-pointer"
+                        >
+                          {copiedInviteId === invite.id ? (
+                            <Check className="w-3 h-3" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>
+                            {copiedInviteId === invite.id
+                              ? t.copiedLinkBtn
+                              : t.copyInviteLinkBtn}
+                          </span>
+                        </button>
+                        {(isCurrentUserOwner ||
+                          invite.invitedByUid === currentUser.uid) && (
+                          <button
+                            type="button"
+                            onClick={() => onCancelPendingInvite(invite.id)}
+                            className="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-medium transition cursor-pointer"
+                          >
+                            {t.cancelInviteBtn}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {isCurrentUserOwner && (
               <div className="pt-4 border-t border-[var(--lf-modal-border)]/70">

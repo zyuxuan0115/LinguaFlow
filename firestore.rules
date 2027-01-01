@@ -52,6 +52,18 @@ rules_version = '2';
 //   - createdAt: timestamp (required)
 //   * Messages are immutable (update: false); group owners may delete messages during room cleanup.
 //
+// Collection: pendingInvites
+// Document ID: {roomId}_{lowercasedEmail} (deterministic)
+// Fields:
+//   - roomId: string (required, 1..128 chars)
+//   - groupName: string (required, 1..80 chars)
+//   - email: string (required, valid lowercased email, 3..254 chars)
+//   - invitedByUid: string (required, 1..128 chars, must match request.auth.uid on create)
+//   - invitedByName: string (required, 1..80 chars)
+//   - createdAt: timestamp (required)
+//   * Immutable (update: false); readable by room members or matching auth email;
+//     deletable by room owner, inviter, or matching auth email.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -122,6 +134,12 @@ service cloud.firestore {
     function isRoomOwner(roomId) {
       return exists(/databases/$(database)/documents/rooms/$(roomId)) &&
         isGroupRoomOwnerData(get(/databases/$(database)/documents/rooms/$(roomId)).data);
+    }
+
+    function hasMatchingTokenEmail(email) {
+      return 'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == email;
     }
 
     // ===============================================================
@@ -276,6 +294,27 @@ service cloud.firestore {
         isValidString(data.senderName, 1, 80) &&
         isValidString(data.originalText, 1, 4000) &&
         isValidString(data.sourceLanguage, 2, 16) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPendingInvite(data, inviteId) {
+      let allowedFields = [
+        'roomId',
+        'groupName',
+        'email',
+        'invitedByUid',
+        'invitedByName',
+        'createdAt'
+      ];
+      return data.keys().hasOnly(allowedFields) &&
+        data.keys().hasAll(allowedFields) &&
+        isValidString(data.roomId, 1, 128) &&
+        isValidString(data.groupName, 1, 80) &&
+        isValidEmail(data.email) &&
+        data.email == data.email.lower() &&
+        inviteId == data.roomId + '_' + data.email &&
+        isValidString(data.invitedByUid, 1, 128) &&
+        isValidString(data.invitedByName, 1, 80) &&
         data.createdAt is timestamp;
     }
 
@@ -437,6 +476,29 @@ service cloud.firestore {
         );
     }
 
+    // Room update helper: Branch F (invited user claims a pending email invite to join as member)
+    function isValidClaimPendingInviteUpdate(roomId) {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let membersDiff = request.resource.data.members.diff(resource.data.members);
+
+      return resource.data.type == 'group' &&
+        !(request.auth.uid in resource.data.memberIds) &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/pendingInvites/$(roomId + '_' + request.auth.token.email.lower())) &&
+        changedKeys.hasOnly(['memberIds', 'members', 'updatedAt']) &&
+        request.resource.data.memberIds.hasAll(resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1 &&
+        request.auth.uid in request.resource.data.memberIds &&
+        request.resource.data.members.size() == resource.data.members.size() + 1 &&
+        membersDiff.addedKeys().size() == 1 &&
+        membersDiff.addedKeys().hasOnly([request.auth.uid]) &&
+        membersDiff.removedKeys().size() == 0 &&
+        membersDiff.changedKeys().size() == 0 &&
+        isValidMemberEntry(request.resource.data.members[request.auth.uid]) &&
+        request.resource.data.members[request.auth.uid].role == 'member';
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -489,7 +551,8 @@ service cloud.firestore {
           isValidAddMemberUpdate() ||
           isValidRemoveMemberUpdate() ||
           isValidPromoteOwnerUpdate() ||
-          isValidSelfDemoteUpdate()
+          isValidSelfDemoteUpdate() ||
+          isValidClaimPendingInviteUpdate(roomId)
         );
 
       allow delete: if isAuthenticated() &&
@@ -508,6 +571,26 @@ service cloud.firestore {
         allow delete: if isAuthenticated() &&
           isRoomOwner(roomId);
       }
+    }
+
+    // 4. Pending email invitations for unregistered users
+    match /pendingInvites/{inviteId} {
+      allow read: if isAuthenticated() &&
+        (
+          isRoomMember(resource.data.roomId) ||
+          hasMatchingTokenEmail(resource.data.email)
+        );
+      allow create: if isAuthenticated() &&
+        isValidPendingInvite(request.resource.data, inviteId) &&
+        isRoomMember(request.resource.data.roomId) &&
+        request.resource.data.invitedByUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthenticated() &&
+        (
+          isRoomOwner(resource.data.roomId) ||
+          resource.data.invitedByUid == request.auth.uid ||
+          hasMatchingTokenEmail(resource.data.email)
+        );
     }
 
     // Default deny all other paths
