@@ -163,17 +163,17 @@ export function SettingsModal({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className="m-auto w-full max-w-lg rounded-2xl border border-[#DBC1AD] bg-[#FAF4F5] p-0 text-[#433E49] shadow-2xl"
+      className="m-auto w-full max-w-lg rounded-2xl border border-[var(--lf-modal-border)] bg-[var(--lf-modal-bg)] p-0 text-[var(--lf-modal-fg)] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[#DBC1AD]/60 px-6 py-4">
-        <div className="flex items-center gap-2 font-semibold text-[#433E49]">
-          <KeyRound className="w-4 h-4 text-[#928490]" />
+      <div className="flex items-center justify-between border-b border-[var(--lf-modal-border)] px-6 py-4">
+        <div className="flex items-center gap-2 font-semibold text-[var(--lf-modal-fg)]">
+          <KeyRound className="w-4 h-4 text-[var(--lf-modal-muted)]" />
           {t.settingsTitle}
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-[#7C707D] hover:bg-[#DBC1AD]/35 hover:text-[#433E49] cursor-pointer"
+          className="rounded-lg p-1 text-[var(--lf-modal-muted)] hover:bg-[var(--lf-modal-pill-bg)] hover:text-[var(--lf-modal-fg)] cursor-pointer"
           aria-label={t.close}
         >
           <X className="w-4 h-4" />
@@ -297,14 +297,14 @@ export function SettingsModal({
             type="button"
             disabled={testing}
             onClick={handleTest}
-            className="px-3.5 py-2 rounded-lg bg-[#DBC1AD]/50 hover:bg-[#DBC1AD]/75 border border-[#DBC1AD] text-xs font-medium text-[#433E49] transition cursor-pointer disabled:opacity-50"
+            className="px-3.5 py-2 rounded-lg bg-[var(--lf-modal-success-bg)] hover:opacity-85 border border-[var(--lf-modal-success-border)] text-xs font-medium text-[var(--lf-modal-fg)] transition cursor-pointer disabled:opacity-50"
           >
             {testing ? t.testingBtn : t.testConnectionBtn}
           </button>
           <button
             type="button"
             onClick={handleClearCache}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[#F3E8EB] border border-[#928490]/30 text-xs text-[#7C707D] hover:text-[#433E49] transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-[var(--lf-modal-pill-bg)] border border-[var(--lf-modal-border)] text-xs text-[var(--lf-modal-muted)] hover:text-[var(--lf-modal-fg)] transition cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             {t.clearCacheBtn}
@@ -315,23 +315,23 @@ export function SettingsModal({
           <div
             className={`rounded-lg px-3 py-2 text-xs flex items-start gap-2 ${
               testResult.ok
-                ? 'bg-[#DBC1AD]/35 border border-[#DBC1AD] text-[#433E49]'
+                ? 'bg-[var(--lf-modal-success-bg)] border border-[var(--lf-modal-success-border)] text-[var(--lf-modal-fg)]'
                 : 'bg-rose-50 border border-rose-200 text-rose-700'
             }`}
           >
             {testResult.ok && (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#433E49]" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[var(--lf-modal-fg)]" />
             )}
             <span>{testResult.message}</span>
           </div>
         )}
 
         {/* Token stats */}
-        <div className="rounded-xl border border-[#DBC1AD]/60 bg-white p-3.5 flex items-center justify-between text-xs">
-          <span className="text-[#7C707D]">{t.tokenUsageLabel}</span>
-          <span className="font-mono text-[#433E49]">
+        <div className="rounded-xl border border-[var(--lf-modal-border)] bg-white p-3.5 flex items-center justify-between text-xs">
+          <span className="text-[var(--lf-modal-muted)]">{t.tokenUsageLabel}</span>
+          <span className="font-mono text-[var(--lf-modal-fg)]">
             {tokenUsage.totalTokens.toLocaleString()} tokens
-            <span className="text-[#928490] ml-1.5">
+            <span className="text-[var(--lf-modal-muted)] ml-1.5">
               (in {tokenUsage.promptTokens.toLocaleString()} / out{' '}
               {tokenUsage.outputTokens.toLocaleString()})
             </span>
@@ -339,11 +339,11 @@ export function SettingsModal({
         </div>
       </div>
 
-      <div className="flex justify-end gap-2 border-t border-[#DBC1AD]/60 px-6 py-4">
+      <div className="flex justify-end gap-2 border-t border-[var(--lf-modal-border)] px-6 py-4">
         <button
           type="button"
           onClick={onClose}
-          className="px-4 py-2 rounded-lg text-sm text-[#7C707D] hover:bg-[#DBC1AD]/30 hover:text-[#433E49] cursor-pointer"
+          className="px-4 py-2 rounded-lg text-sm text-[var(--lf-modal-muted)] hover:bg-[var(--lf-modal-pill-bg)] hover:text-[var(--lf-modal-fg)] cursor-pointer"
         >
           {t.cancel}
         </button>
@@ -351,7 +351,7 @@ export function SettingsModal({
           type="button"
           disabled={saving}
           onClick={handleSave}
-          className="px-4 py-2 rounded-lg bg-[#433E49] hover:bg-[#322E37] disabled:opacity-50 text-sm font-medium text-[#F3E8EB] cursor-pointer"
+          className="px-4 py-2 rounded-lg bg-[var(--lf-modal-primary-bg)] hover:bg-[var(--lf-modal-primary-hover)] disabled:opacity-50 text-sm font-medium text-[var(--lf-modal-primary-fg)] cursor-pointer"
         >
           {saving ? t.saving : t.saveSettingsBtn}
         </button>

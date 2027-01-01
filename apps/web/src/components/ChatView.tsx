@@ -251,22 +251,22 @@ export function ChatView({
   const hasApiKey = Boolean(settings.apiKey.trim());
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#433E49]">
+    <div className="flex-1 flex flex-col min-w-0 h-full bg-[var(--lf-bg)]">
       {/* Header */}
-      <header className="h-16 px-4 md:px-5 border-b border-[#928490]/25 flex items-center justify-between gap-3 bg-[#3B3640]/95 backdrop-blur-xs shrink-0">
+      <header className="h-16 px-4 md:px-5 border-b border-[var(--lf-border)] flex items-center justify-between gap-3 bg-[var(--lf-header)] backdrop-blur-xs shrink-0">
         <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
           {!sidebarOpen && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="w-8 h-8 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-[#F3E8EB] flex items-center justify-center transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg bg-[var(--lf-control)] hover:bg-[var(--lf-control-hover)] border border-[var(--lf-border)] text-[var(--lf-text)] flex items-center justify-center transition cursor-pointer shrink-0"
               title={t.expandSidebar}
               aria-label={t.expandSidebar}
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
           )}
-          <div className="w-9 h-9 rounded-xl bg-[#DBC1AD]/20 border border-[#DBC1AD]/40 flex items-center justify-center text-[#DBC1AD] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[var(--lf-accent-soft)] border border-[var(--lf-accent-border)] flex items-center justify-center text-[var(--lf-accent)] shrink-0">
             {room.type === 'group' ? (
               <Hash className="w-4 h-4" />
             ) : (
@@ -274,16 +274,16 @@ export function ChatView({
             )}
           </div>
           <div className="min-w-0">
-            <h2 className="font-semibold text-[#F3E8EB] truncate">
+            <h2 className="font-semibold text-[var(--lf-text)] truncate">
               {getRoomTitle(room, currentUser.uid, userLangCode)}
             </h2>
-            <div className="flex items-center gap-2 text-xs text-[#928490]">
+            <div className="flex items-center gap-2 text-xs text-[var(--lf-text-muted)]">
               <span className="inline-flex items-center gap-1">
                 <Users className="w-3 h-3" />
                 {t.memberCount(room.memberIds.length)}
               </span>
               <span>·</span>
-              <span className="inline-flex items-center gap-1 text-[#DBC1AD] font-medium">
+              <span className="inline-flex items-center gap-1 text-[var(--lf-accent)] font-medium">
                 <Languages className="w-3 h-3" />
                 {t.receivingLang(targetLang.nativeName)}
               </span>
@@ -295,10 +295,10 @@ export function ChatView({
           <button
             type="button"
             onClick={() => setInviteOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-xs font-medium text-[#F3E8EB] transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--lf-control)] hover:bg-[var(--lf-control-hover)] border border-[var(--lf-border)] text-xs font-medium text-[var(--lf-text)] transition cursor-pointer shrink-0"
             title={t.inviteMembersTooltip}
           >
-            <UserPlus className="w-3.5 h-3.5 text-[#DBC1AD]" />
+            <UserPlus className="w-3.5 h-3.5 text-[var(--lf-accent)]" />
             <span>{t.inviteMembersBtn}</span>
           </button>
         )}
@@ -306,15 +306,15 @@ export function ChatView({
 
       {/* Non-blocking BYOK banner when no API Key */}
       {!hasApiKey && (
-        <div className="px-5 py-2.5 bg-[#DBC1AD]/20 border-b border-[#DBC1AD]/35 flex items-center justify-between gap-3 text-xs text-[#F3E8EB] shrink-0">
+        <div className="px-5 py-2.5 bg-[var(--lf-banner-bg)] border-b border-[var(--lf-banner-border)] flex items-center justify-between gap-3 text-xs text-[var(--lf-text)] shrink-0">
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#DBC1AD] shrink-0" />
+            <KeyRound className="w-4 h-4 text-[var(--lf-accent)] shrink-0" />
             <span>{t.noApiKeyBanner}</span>
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="px-3 py-1 rounded-md bg-[#DBC1AD] hover:bg-[#E6D0BF] text-[#433E49] font-semibold whitespace-nowrap cursor-pointer transition"
+            className="px-3 py-1 rounded-md bg-[var(--lf-accent)] hover:bg-[var(--lf-accent-hover)] text-[var(--lf-accent-fg)] font-semibold whitespace-nowrap cursor-pointer transition"
           >
             {t.goConfigureKey}
           </button>
@@ -323,15 +323,15 @@ export function ChatView({
 
       {/* Translation error banner */}
       {error && (
-        <div className="px-5 py-2 bg-rose-500/20 border-b border-rose-400/30 flex items-center justify-between gap-3 text-xs text-rose-100 shrink-0">
+        <div className="px-5 py-2 bg-rose-500/15 border-b border-rose-400/30 flex items-center justify-between gap-3 text-xs text-rose-700 dark:text-rose-100 shrink-0">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
             <span>{t.translationFailed(error)}</span>
           </div>
           <button
             type="button"
             onClick={clearError}
-            className="underline hover:text-white cursor-pointer"
+            className="underline cursor-pointer"
           >
             {t.dismiss}
           </button>
@@ -341,12 +341,14 @@ export function ChatView({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-[#928490] text-sm">
-            <div className="w-14 h-14 rounded-2xl bg-[#36323B] border border-[#928490]/30 flex items-center justify-center mb-3">
-              <Languages className="w-7 h-7 text-[#DBC1AD]" />
+          <div className="h-full flex flex-col items-center justify-center text-center text-[var(--lf-text-muted)] text-sm">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--lf-sidebar)] border border-[var(--lf-border)] flex items-center justify-center mb-3">
+              <Languages className="w-7 h-7 text-[var(--lf-accent)]" />
             </div>
-            <p className="text-[#F3E8EB] font-medium">{t.emptyMessagesTitle}</p>
-            <p className="text-xs text-[#928490] mt-1">
+            <p className="text-[var(--lf-text)] font-medium">
+              {t.emptyMessagesTitle}
+            </p>
+            <p className="text-xs text-[var(--lf-text-muted)] mt-1">
               {t.emptyMessagesSubtitle}
             </p>
           </div>
@@ -375,9 +377,9 @@ export function ChatView({
                 key={msg.id}
                 className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
               >
-                <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-[#928490]">
+                <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-[var(--lf-text-muted)]">
                   {!isMine && (
-                    <span className="font-semibold text-[#DBC1AD]">
+                    <span className="font-semibold text-[var(--lf-accent)]">
                       {msg.senderName}
                     </span>
                   )}
@@ -387,8 +389,8 @@ export function ChatView({
                 <div
                   className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                     isMine
-                      ? 'bg-[#DBC1AD] text-[#433E49] rounded-br-sm'
-                      : 'bg-[#26232B] text-[#E2DDE4] border border-[#928490]/25 rounded-bl-sm'
+                      ? 'bg-[var(--lf-bubble-mine-bg)] text-[var(--lf-bubble-mine-fg)] rounded-br-sm'
+                      : 'bg-[var(--lf-bubble-other-bg)] text-[var(--lf-bubble-other-fg)] border border-[var(--lf-bubble-other-border)] rounded-bl-sm'
                   }`}
                 >
                   <div className="whitespace-pre-wrap break-words">
@@ -398,7 +400,9 @@ export function ChatView({
                   {isTranslating && (
                     <div
                       className={`mt-1.5 inline-flex items-center gap-1.5 text-[11px] ${
-                        isMine ? 'text-[#6E636E]' : 'text-[#A99FA9]'
+                        isMine
+                          ? 'text-[var(--lf-bubble-mine-meta)]'
+                          : 'text-[var(--lf-bubble-other-meta)]'
                       }`}
                     >
                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -410,8 +414,8 @@ export function ChatView({
                     <div
                       className={`mt-2 pt-1.5 border-t flex items-center justify-between gap-3 text-[11px] ${
                         isMine
-                          ? 'border-[#433E49]/15 text-[#5D545E]'
-                          : 'border-[#928490]/25 text-[#A99FA9]'
+                          ? 'border-black/15 text-[var(--lf-bubble-mine-meta)]'
+                          : 'border-[var(--lf-bubble-other-border)] text-[var(--lf-bubble-other-meta)]'
                       }`}
                     >
                       <span>
@@ -423,11 +427,7 @@ export function ChatView({
                       <button
                         type="button"
                         onClick={() => toggleOriginal(msg.id)}
-                        className={`underline cursor-pointer font-medium ${
-                          isMine
-                            ? 'hover:text-[#433E49]'
-                            : 'hover:text-[#F3E8EB]'
-                        }`}
+                        className="underline cursor-pointer font-medium hover:opacity-80"
                       >
                         {showOriginal ? t.hideOriginal : t.showOriginal}
                       </button>
@@ -438,8 +438,8 @@ export function ChatView({
                     <div
                       className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words ${
                         isMine
-                          ? 'bg-[#433E49]/10 text-[#433E49]'
-                          : 'bg-black/30 text-[#CBC4CE]'
+                          ? 'bg-[var(--lf-bubble-mine-orig-bg)] text-[var(--lf-bubble-mine-fg)]'
+                          : 'bg-[var(--lf-bubble-other-orig-bg)] text-[var(--lf-bubble-other-fg)]'
                       }`}
                     >
                       {msg.originalText}
@@ -454,21 +454,21 @@ export function ChatView({
       </div>
 
       {/* Composer */}
-      <div className="p-4 border-t border-[#928490]/25 bg-[#3B3640] shrink-0">
-        <div className="flex items-end gap-2.5 rounded-2xl border border-[#C9AD98] bg-[#DBC1AD] px-3 py-2 focus-within:border-[#F3E8EB] transition shadow-xs">
+      <div className="p-4 border-t border-[var(--lf-border)] bg-[var(--lf-header)] shrink-0">
+        <div className="flex items-end gap-2.5 rounded-2xl border border-[var(--lf-composer-border)] bg-[var(--lf-composer-bg)] px-3 py-2 focus-within:border-[var(--lf-accent)] transition shadow-xs">
           <textarea
             rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={t.composerPlaceholder(targetLang.nativeName)}
-            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-[#433E49] placeholder:text-[#6E5F56] focus:outline-none max-h-32"
+            className="flex-1 resize-none bg-transparent py-1.5 text-sm text-[var(--lf-composer-fg)] placeholder:text-[var(--lf-composer-placeholder)] focus:outline-none max-h-32"
           />
           <button
             type="button"
             disabled={!draft.trim() || sending}
             onClick={handleSend}
-            className="p-2 rounded-xl bg-[#433E49] hover:bg-[#322E37] disabled:opacity-35 text-[#F3E8EB] transition cursor-pointer shrink-0"
+            className="p-2 rounded-xl bg-[var(--lf-composer-btn-bg)] hover:bg-[var(--lf-composer-btn-hover)] disabled:opacity-35 text-[var(--lf-composer-btn-fg)] transition cursor-pointer shrink-0"
             aria-label={t.sendMessageAria}
           >
             <Send className="w-4 h-4" />
@@ -484,17 +484,17 @@ export function ChatView({
           onClick={(e) => {
             if (e.target === inviteDialogRef.current) setInviteOpen(false);
           }}
-          className="m-auto w-full max-w-md rounded-2xl border border-[#DBC1AD] bg-[#FAF4F5] p-0 text-[#433E49] shadow-2xl"
+          className="m-auto w-full max-w-md rounded-2xl border border-[var(--lf-modal-border)] bg-[var(--lf-modal-bg)] p-0 text-[var(--lf-modal-fg)] shadow-2xl"
         >
-          <div className="flex items-center justify-between border-b border-[#DBC1AD]/60 px-5 py-4">
-            <div className="flex items-center gap-2 font-semibold text-[#433E49]">
-              <UserPlus className="w-4 h-4 text-[#928490]" />
+          <div className="flex items-center justify-between border-b border-[var(--lf-modal-border)] px-5 py-4">
+            <div className="flex items-center gap-2 font-semibold text-[var(--lf-modal-fg)]">
+              <UserPlus className="w-4 h-4 text-[var(--lf-modal-muted)]" />
               {t.groupMembersTitle(room.memberIds.length)}
             </div>
             <button
               type="button"
               onClick={() => setInviteOpen(false)}
-              className="rounded-lg p-1 text-[#7C707D] hover:bg-[#DBC1AD]/35 hover:text-[#433E49] cursor-pointer"
+              className="rounded-lg p-1 text-[var(--lf-modal-muted)] hover:bg-[var(--lf-modal-pill-bg)] hover:text-[var(--lf-modal-fg)] cursor-pointer"
               aria-label={t.close}
             >
               <X className="w-4 h-4" />
@@ -503,7 +503,7 @@ export function ChatView({
 
           <div className="p-5 space-y-5">
             <form onSubmit={handleInviteSubmit} className="space-y-3">
-              <label className="block text-xs font-medium text-[#433E49]">
+              <label className="block text-xs font-medium text-[var(--lf-modal-fg)]">
                 {t.inviteByEmailLabel}
               </label>
               <div className="flex gap-2">
@@ -513,12 +513,12 @@ export function ChatView({
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
                   placeholder="friend@example.com"
-                  className="flex-1 rounded-lg bg-white border border-[#928490]/35 px-3 py-2 text-sm text-[#433E49] placeholder:text-[#928490] focus:outline-none focus:border-[#433E49]"
+                  className="flex-1 rounded-lg bg-[var(--lf-modal-input-bg)] border border-[var(--lf-modal-border)] px-3 py-2 text-sm text-[var(--lf-modal-fg)] placeholder:text-[var(--lf-modal-muted)] focus:outline-none focus:border-[var(--lf-modal-primary-bg)]"
                 />
                 <button
                   type="submit"
                   disabled={inviting}
-                  className="px-4 py-2 rounded-lg bg-[#433E49] hover:bg-[#322E37] disabled:opacity-50 text-sm font-medium text-[#F3E8EB] cursor-pointer shrink-0"
+                  className="px-4 py-2 rounded-lg bg-[var(--lf-modal-primary-bg)] hover:bg-[var(--lf-modal-primary-hover)] disabled:opacity-50 text-sm font-medium text-[var(--lf-modal-primary-fg)] cursor-pointer shrink-0"
                 >
                   {inviting ? t.addingBtn : t.inviteBtn}
                 </button>
@@ -527,12 +527,12 @@ export function ChatView({
                 <div
                   className={`rounded-lg px-3 py-2 text-xs flex items-center gap-2 ${
                     inviteFeedback.ok
-                      ? 'bg-[#DBC1AD]/35 border border-[#DBC1AD] text-[#433E49]'
+                      ? 'bg-[var(--lf-modal-success-bg)] border border-[var(--lf-modal-success-border)] text-[var(--lf-modal-fg)]'
                       : 'bg-rose-50 border border-rose-200 text-rose-700'
                   }`}
                 >
                   {inviteFeedback.ok && (
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[#433E49]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-[var(--lf-modal-fg)]" />
                   )}
                   <span>{inviteFeedback.message}</span>
                 </div>
@@ -540,7 +540,7 @@ export function ChatView({
             </form>
 
             <div>
-              <div className="text-xs font-medium text-[#7C707D] mb-2">
+              <div className="text-xs font-medium text-[var(--lf-modal-muted)] mb-2">
                 {t.currentMembersHeading}
               </div>
               <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
@@ -554,18 +554,18 @@ export function ChatView({
                   return (
                     <div
                       key={uid}
-                      className="flex items-center justify-between gap-2 rounded-lg bg-white border border-[#DBC1AD]/50 px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-[var(--lf-modal-card)] border border-[var(--lf-modal-border)]/60 px-3 py-2 text-xs"
                     >
                       <div className="min-w-0 flex items-center gap-2">
-                        <span className="font-medium text-[#433E49] truncate">
+                        <span className="font-medium text-[var(--lf-modal-fg)] truncate">
                           {name}
                           {isMe ? t.meSuffix : ''}
                         </span>
                         <span
                           className={`text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 ${
                             isOwner
-                              ? 'bg-[#DBC1AD]/55 text-[#433E49]'
-                              : 'bg-[#F3E8EB] text-[#7C707D]'
+                              ? 'bg-[var(--lf-modal-success-bg)] text-[var(--lf-modal-fg)]'
+                              : 'bg-[var(--lf-modal-pill-bg)] text-[var(--lf-modal-muted)]'
                           }`}
                         >
                           {isOwner ? t.ownerRole : t.memberRole}
@@ -573,14 +573,13 @@ export function ChatView({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {/* Owner can promote non-owner members and remove non-owner members */}
                         {isCurrentUserOwner && !isMe && !isOwner && (
                           <>
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => handlePromote(uid, name)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#F3E8EB] hover:bg-[#DBC1AD]/55 text-[#433E49] text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[var(--lf-modal-pill-bg)] hover:opacity-80 text-[var(--lf-modal-fg)] text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
                               title={t.promoteToOwnerBtn}
                             >
                               <ShieldCheck className="w-3 h-3" />
@@ -599,13 +598,12 @@ export function ChatView({
                           </>
                         )}
 
-                        {/* Owner can demote themselves to member ONLY if another owner exists */}
                         {isCurrentUserOwner && isMe && isOwner && (
                           <button
                             type="button"
                             disabled={!canStepDown || isBusy}
                             onClick={handleStepDown}
-                            className="px-2 py-1 rounded-md bg-[#F3E8EB] hover:bg-[#DBC1AD]/55 text-[#433E49] text-[11px] font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="px-2 py-1 rounded-md bg-[var(--lf-modal-pill-bg)] hover:opacity-80 text-[var(--lf-modal-fg)] text-[11px] font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={
                               canStepDown
                                 ? t.stepDownToMemberBtn
@@ -623,7 +621,7 @@ export function ChatView({
             </div>
 
             {isCurrentUserOwner && (
-              <div className="pt-4 border-t border-[#DBC1AD]/60">
+              <div className="pt-4 border-t border-[var(--lf-modal-border)]/70">
                 {!confirmDelete ? (
                   <button
                     type="button"

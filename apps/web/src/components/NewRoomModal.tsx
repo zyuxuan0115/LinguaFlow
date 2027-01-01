@@ -74,14 +74,16 @@ export function NewRoomModal({
       onClick={(e) => {
         if (e.target === dialogRef.current) onClose();
       }}
-      className="m-auto w-full max-w-md rounded-2xl border border-[#DBC1AD] bg-[#FAF4F5] p-0 text-[#433E49] shadow-2xl"
+      className="m-auto w-full max-w-md rounded-2xl border border-[var(--lf-modal-border)] bg-[var(--lf-modal-bg)] p-0 text-[var(--lf-modal-fg)] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[#DBC1AD]/60 px-5 py-4">
-        <div className="font-semibold text-[#433E49]">{t.newRoomTitle}</div>
+      <div className="flex items-center justify-between border-b border-[var(--lf-modal-border)] px-5 py-4">
+        <div className="font-semibold text-[var(--lf-modal-fg)]">
+          {t.newRoomTitle}
+        </div>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-1 text-[#7C707D] hover:bg-[#DBC1AD]/35 hover:text-[#433E49] cursor-pointer"
+          className="rounded-lg p-1 text-[var(--lf-modal-muted)] hover:bg-[var(--lf-modal-pill-bg)] hover:text-[var(--lf-modal-fg)] cursor-pointer"
           aria-label={t.close}
         >
           <X className="w-4 h-4" />
@@ -89,7 +91,7 @@ export function NewRoomModal({
       </div>
 
       <div className="p-5">
-        <div className="grid grid-cols-2 gap-1 rounded-lg bg-[#F3E8EB] p-1 mb-5 border border-[#DBC1AD]/60 text-xs">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--lf-modal-pill-bg)] p-1 mb-5 border border-[var(--lf-modal-border)] text-xs">
           <button
             type="button"
             onClick={() => {
@@ -98,8 +100,8 @@ export function NewRoomModal({
             }}
             className={`py-2 rounded-md font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
               tab === 'group'
-                ? 'bg-[#433E49] text-[#F3E8EB] shadow-xs'
-                : 'text-[#7C707D] hover:text-[#433E49]'
+                ? 'bg-[var(--lf-modal-primary-bg)] text-[var(--lf-modal-primary-fg)] shadow-xs'
+                : 'text-[var(--lf-modal-muted)] hover:text-[var(--lf-modal-fg)]'
             }`}
           >
             <Hash className="w-3.5 h-3.5" />
@@ -113,8 +115,8 @@ export function NewRoomModal({
             }}
             className={`py-2 rounded-md font-medium flex items-center justify-center gap-1.5 cursor-pointer transition ${
               tab === 'dm'
-                ? 'bg-[#433E49] text-[#F3E8EB] shadow-xs'
-                : 'text-[#7C707D] hover:text-[#433E49]'
+                ? 'bg-[var(--lf-modal-primary-bg)] text-[var(--lf-modal-primary-fg)] shadow-xs'
+                : 'text-[var(--lf-modal-muted)] hover:text-[var(--lf-modal-fg)]'
             }`}
           >
             <MessageSquarePlus className="w-3.5 h-3.5" />
@@ -181,14 +183,14 @@ export function NewRoomModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-sm text-[#7C707D] hover:bg-[#DBC1AD]/30 hover:text-[#433E49] cursor-pointer"
+              className="px-4 py-2 rounded-lg text-sm text-[var(--lf-modal-muted)] hover:bg-[var(--lf-modal-pill-bg)] hover:text-[var(--lf-modal-fg)] cursor-pointer"
             >
               {t.cancel}
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="px-4 py-2 rounded-lg bg-[#433E49] hover:bg-[#322E37] disabled:opacity-50 text-sm font-medium text-[#F3E8EB] cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-[var(--lf-modal-primary-bg)] hover:bg-[var(--lf-modal-primary-hover)] disabled:opacity-50 text-sm font-medium text-[var(--lf-modal-primary-fg)] cursor-pointer"
             >
               {loading ? t.processing : t.confirm}
             </button>
