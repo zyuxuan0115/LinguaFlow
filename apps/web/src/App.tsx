@@ -12,10 +12,13 @@ import {
   KeyRound,
   Languages,
   LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Settings,
   Sparkles,
   User,
+  X,
 } from 'lucide-react';
 import { AuthScreen } from './components/AuthScreen';
 import { ChatView, getRoomTitle } from './components/ChatView';
@@ -57,6 +60,21 @@ export function App() {
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [newRoomOpen, setNewRoomOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 768px)').matches
+      : true,
+  );
+
+  const handleSelectRoom = useCallback((roomId: string) => {
+    setActiveRoomId(roomId);
+    if (
+      typeof window !== 'undefined' &&
+      !window.matchMedia('(min-width: 768px)').matches
+    ) {
+      setSidebarOpen(false);
+    }
+  }, []);
 
   // Auth subscription
   useEffect(() => {
@@ -133,11 +151,26 @@ export function App() {
   const hasApiKey = Boolean(settings.apiKey.trim());
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-slate-950 text-slate-100 flex">
-      {/* Sidebar */}
-      <aside className="w-72 border-r border-slate-800/80 bg-slate-900/60 flex flex-col shrink-0">
-        {/* Brand + New Room */}
-        <div className="h-16 px-4 border-b border-slate-800/80 flex items-center justify-between">
+    <div className="relative h-[100dvh] w-screen overflow-hidden bg-slate-950 text-slate-100 flex">
+      {/* Mobile backdrop */}
+      {sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/65 backdrop-blur-[2px] md:hidden"
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar (mobile slide-over drawer, desktop collapsible rail) */}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-slate-800/80 bg-slate-900/95 md:bg-slate-900/60 backdrop-blur-md md:backdrop-blur-none flex flex-col shrink-0 transition-all duration-200 ease-out md:static md:z-auto ${
+          sidebarOpen
+            ? 'translate-x-0 md:w-72 md:opacity-100'
+            : '-translate-x-full md:translate-x-0 md:w-0 md:border-r-0 md:opacity-0 md:overflow-hidden md:pointer-events-none'
+        }`}
+      >
+        {/* Brand + New Room + Collapse */}
+        <div className="h-16 px-4 border-b border-slate-800/80 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 font-bold text-white tracking-tight">
             <Sparkles className="w-4 h-4 text-indigo-400" />
             <span>LinguaFlow</span>
@@ -147,14 +180,27 @@ export function App() {
               </span>
             )}
           </div>
-          <button
-            type="button"
-            onClick={() => setNewRoomOpen(true)}
-            className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
-            title="新建群聊 / 私聊 / 邀请码入群"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setNewRoomOpen(true)}
+              className="p-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
+              title="新建群聊 / 私聊 / 邀请码入群"
+              aria-label="新建群聊或私聊"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              title="收起侧边栏"
+              aria-label="收起侧边栏"
+            >
+              <PanelLeftClose className="w-4 h-4 hidden md:block" />
+              <X className="w-4 h-4 md:hidden" />
+            </button>
+          </div>
         </div>
 
         {/* Room List */}
@@ -170,7 +216,7 @@ export function App() {
                 <button
                   key={room.id}
                   type="button"
-                  onClick={() => setActiveRoomId(room.id)}
+                  onClick={() => handleSelectRoom(room.id)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                     selected
                       ? 'bg-indigo-600/20 border border-indigo-500/40 text-white'
@@ -264,6 +310,8 @@ export function App() {
           messages={messages}
           currentUser={user}
           settings={settings}
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={() => setSidebarOpen((open) => !open)}
           onSendMessage={(text) =>
             backend.sendMessage({ roomId: activeRoom.id, sender: user, text })
           }
@@ -271,22 +319,49 @@ export function App() {
           onTokenUsageUpdate={setTokenUsage}
         />
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
-          <Languages className="w-12 h-12 text-indigo-400/60 mb-4" />
-          <h3 className="text-lg font-semibold text-white mb-1">
-            选择一个会话或新建群聊
-          </h3>
-          <p className="text-sm text-slate-400 max-w-md mb-5">
-            在 LinguaFlow 中，大家各自用母语发送消息，你的设备会用你自己的 Gemini API
-            Key 将所有消息实时翻译为 <strong>{userLang.nativeName}</strong>。
-          </p>
-          <button
-            type="button"
-            onClick={() => setNewRoomOpen(true)}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white cursor-pointer"
-          >
-            创建群聊 / 发起私聊
-          </button>
+        <div className="flex-1 flex flex-col min-w-0 h-full">
+          <header className="h-16 px-4 border-b border-slate-800/80 bg-slate-900/50 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2.5">
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+                  title="展开侧边栏"
+                  aria-label="展开侧边栏"
+                >
+                  <PanelLeftOpen className="w-5 h-5" />
+                </button>
+              )}
+              <span className="font-semibold text-white">LinguaFlow</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer"
+              title="语言与 Gemini 设置"
+              aria-label="打开设置"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </header>
+          <div className="flex-1 flex flex-col items-center justify-center text-slate-400 p-6 text-center">
+            <Languages className="w-12 h-12 text-indigo-400/60 mb-4" />
+            <h3 className="text-lg font-semibold text-white mb-1">
+              选择一个会话或新建群聊
+            </h3>
+            <p className="text-sm text-slate-400 max-w-md mb-5">
+              在 LinguaFlow 中，大家各自用母语发送消息，你的设备会用你自己的 Gemini API
+              Key 将所有消息实时翻译为 <strong>{userLang.nativeName}</strong>。
+            </p>
+            <button
+              type="button"
+              onClick={() => setNewRoomOpen(true)}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white cursor-pointer"
+            >
+              创建群聊 / 发起私聊
+            </button>
+          </div>
         </div>
       )}
 
@@ -307,7 +382,7 @@ export function App() {
         onClose={() => setNewRoomOpen(false)}
         backend={backend}
         currentUser={user}
-        onRoomReady={(room) => setActiveRoomId(room.id)}
+        onRoomReady={(room) => handleSelectRoom(room.id)}
       />
     </div>
   );

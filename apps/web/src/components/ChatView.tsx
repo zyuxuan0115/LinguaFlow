@@ -15,6 +15,7 @@ import {
   KeyRound,
   Languages,
   Loader2,
+  PanelLeftOpen,
   Send,
   User,
   Users,
@@ -26,6 +27,8 @@ interface ChatViewProps {
   messages: ChatMessage[];
   currentUser: UserProfile;
   settings: ByokSettings;
+  sidebarOpen: boolean;
+  onToggleSidebar: () => void;
   onSendMessage: (text: string) => Promise<void>;
   onOpenSettings: () => void;
   onTokenUsageUpdate: (usage: TokenUsage) => void;
@@ -45,6 +48,8 @@ export function ChatView({
   messages,
   currentUser,
   settings,
+  sidebarOpen,
+  onToggleSidebar,
   onSendMessage,
   onOpenSettings,
   onTokenUsageUpdate,
@@ -110,8 +115,19 @@ export function ChatView({
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full bg-slate-950">
       {/* Header */}
-      <header className="h-16 px-5 border-b border-slate-800/80 flex items-center justify-between gap-4 bg-slate-900/50 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-16 px-4 md:px-5 border-b border-slate-800/80 flex items-center justify-between gap-3 bg-slate-900/50 shrink-0">
+        <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
+          {!sidebarOpen && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="p-2 -ml-1 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white transition cursor-pointer shrink-0"
+              title="展开侧边栏"
+              aria-label="展开侧边栏"
+            >
+              <PanelLeftOpen className="w-5 h-5" />
+            </button>
+          )}
           <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-400/25 flex items-center justify-center text-indigo-300 shrink-0">
             {room.type === 'group' ? (
               <Hash className="w-4 h-4" />
