@@ -1,21 +1,141 @@
 @import "tailwindcss";
 
+/* Light mode (default): #9F4298 orchid, #CFDB31 lime, #D1AFD3 lavender, #E6E7E8 light gray base */
 :root {
-  color-scheme: dark;
-  --lf-plum: #433E49;
-  --lf-plum-deep: #36323B;
-  --lf-mauve: #928490;
-  --lf-sand: #DBC1AD;
-  --lf-blush: #F3E8EB;
+  color-scheme: light dark;
+
+  --lf-bg: #E6E7E8;
+  --lf-sidebar: #F1F2F3;
+  --lf-header: #F5F6F7;
+  --lf-footer: #E8E9EB;
+  --lf-control: #FFFFFF;
+  --lf-control-hover: #D1AFD3;
+
+  --lf-text: #2A242B;
+  --lf-text-muted: #685F6A;
+  --lf-border: rgb(159 66 152 / 0.18);
+
+  --lf-accent: #9F4298;
+  --lf-accent-hover: #863480;
+  --lf-accent-fg: #FFFFFF;
+  --lf-accent-soft: rgb(209 175 211 / 0.55);
+  --lf-accent-border: rgb(159 66 152 / 0.35);
+
+  --lf-bubble-mine-bg: #CFDB31;
+  --lf-bubble-mine-fg: #2A2618;
+  --lf-bubble-mine-meta: #4E5216;
+  --lf-bubble-mine-orig-bg: rgb(42 38 24 / 0.1);
+
+  --lf-bubble-other-bg: #D1AFD3;
+  --lf-bubble-other-fg: #2C1F2E;
+  --lf-bubble-other-meta: #5A3E5F;
+  --lf-bubble-other-orig-bg: rgb(44 31 46 / 0.1);
+  --lf-bubble-other-border: rgb(159 66 152 / 0.2);
+
+  --lf-composer-bg: #CFDB31;
+  --lf-composer-border: #B8C427;
+  --lf-composer-fg: #2A2618;
+  --lf-composer-placeholder: #565B1A;
+  --lf-composer-btn-bg: #9F4298;
+  --lf-composer-btn-hover: #863480;
+  --lf-composer-btn-fg: #FFFFFF;
+
+  --lf-banner-bg: rgb(209 175 211 / 0.55);
+  --lf-banner-border: rgb(159 66 152 / 0.25);
+
+  --lf-brand-from: #9F4298;
+  --lf-brand-via: #8B3785;
+  --lf-brand-to: #6D2968;
+  --lf-brand-accent: #CFDB31;
+
+  --lf-modal-bg: #F6F6F8;
+  --lf-modal-card: #FFFFFF;
+  --lf-modal-fg: #2A242B;
+  --lf-modal-muted: #685F6A;
+  --lf-modal-border: #D1AFD3;
+  --lf-modal-input-bg: #FFFFFF;
+  --lf-modal-pill-bg: #E6E7E8;
+  --lf-modal-primary-bg: #9F4298;
+  --lf-modal-primary-hover: #863480;
+  --lf-modal-primary-fg: #FFFFFF;
+  --lf-modal-success-bg: rgb(207 219 49 / 0.28);
+  --lf-modal-success-border: #B8C427;
+
+  --lf-scrollbar: rgb(159 66 152 / 0.32);
+  --lf-backdrop: rgb(42 36 43 / 0.45);
 }
 
-/* Custom subtle scrollbars matching the palette */
+/* Dark mode: #433E49 charcoal base, #928490 mauve, #DBC1AD sand, #F3E8EB blush */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lf-bg: #433E49;
+    --lf-sidebar: #36323B;
+    --lf-header: #3B3640;
+    --lf-footer: #312D36;
+    --lf-control: #433E49;
+    --lf-control-hover: #524C59;
+
+    --lf-text: #F3E8EB;
+    --lf-text-muted: #928490;
+    --lf-border: rgb(146 132 144 / 0.25);
+
+    --lf-accent: #DBC1AD;
+    --lf-accent-hover: #E6D0BF;
+    --lf-accent-fg: #433E49;
+    --lf-accent-soft: rgb(219 193 173 / 0.2);
+    --lf-accent-border: rgb(219 193 173 / 0.45);
+
+    --lf-bubble-mine-bg: #DBC1AD;
+    --lf-bubble-mine-fg: #433E49;
+    --lf-bubble-mine-meta: #5D545E;
+    --lf-bubble-mine-orig-bg: rgb(67 62 73 / 0.12);
+
+    --lf-bubble-other-bg: #26232B;
+    --lf-bubble-other-fg: #E2DDE4;
+    --lf-bubble-other-meta: #A99FA9;
+    --lf-bubble-other-orig-bg: rgb(0 0 0 / 0.32);
+    --lf-bubble-other-border: rgb(146 132 144 / 0.25);
+
+    --lf-composer-bg: #DBC1AD;
+    --lf-composer-border: #C9AD98;
+    --lf-composer-fg: #433E49;
+    --lf-composer-placeholder: #6E5F56;
+    --lf-composer-btn-bg: #433E49;
+    --lf-composer-btn-hover: #322E37;
+    --lf-composer-btn-fg: #F3E8EB;
+
+    --lf-banner-bg: rgb(219 193 173 / 0.2);
+    --lf-banner-border: rgb(219 193 173 / 0.35);
+
+    --lf-brand-from: #342F39;
+    --lf-brand-via: #3D3743;
+    --lf-brand-to: #4A4351;
+    --lf-brand-accent: #DBC1AD;
+
+    --lf-modal-bg: #FAF4F5;
+    --lf-modal-card: #FFFFFF;
+    --lf-modal-fg: #433E49;
+    --lf-modal-muted: #7C707D;
+    --lf-modal-border: #DBC1AD;
+    --lf-modal-input-bg: #FFFFFF;
+    --lf-modal-pill-bg: #F3E8EB;
+    --lf-modal-primary-bg: #433E49;
+    --lf-modal-primary-hover: #322E37;
+    --lf-modal-primary-fg: #F3E8EB;
+    --lf-modal-success-bg: rgb(219 193 173 / 0.35);
+    --lf-modal-success-border: #DBC1AD;
+
+    --lf-scrollbar: rgb(146 132 144 / 0.55);
+    --lf-backdrop: rgb(28 25 32 / 0.65);
+  }
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(146 132 144 / 0.55) transparent;
+  scrollbar-color: var(--lf-scrollbar) transparent;
 }
 
 dialog::backdrop {
-  background: rgb(28 25 32 / 0.65);
+  background: var(--lf-backdrop);
   backdrop-filter: blur(4px);
 }

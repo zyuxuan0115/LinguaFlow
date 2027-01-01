@@ -155,7 +155,7 @@ export function App() {
 
   if (!authLoaded) {
     return (
-      <div className="min-h-screen bg-[#433E49] text-[#DBC1AD] flex items-center justify-center text-sm">
+      <div className="min-h-screen bg-[var(--lf-bg)] text-[var(--lf-text-muted)] flex items-center justify-center text-sm">
         {t.loading}
       </div>
     );
@@ -177,27 +177,27 @@ export function App() {
   const hasApiKey = Boolean(settings.apiKey.trim());
 
   return (
-    <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#433E49] text-[#F3E8EB] flex">
+    <div className="relative h-[100dvh] w-screen overflow-hidden bg-[var(--lf-bg)] text-[var(--lf-text)] flex">
       {/* Mobile backdrop */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
-          className="fixed inset-0 z-30 bg-[#1E1B22]/65 backdrop-blur-[2px] md:hidden"
+          className="fixed inset-0 z-30 bg-[var(--lf-backdrop)] backdrop-blur-[2px] md:hidden"
           aria-hidden="true"
         />
       )}
 
       {/* Sidebar (mobile slide-over drawer, desktop collapsible rail) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-[#928490]/25 bg-[#36323B] flex flex-col shrink-0 transition-all duration-200 ease-out md:static md:z-auto shadow-2xl md:shadow-none ${
+        className={`fixed inset-y-0 left-0 z-40 w-72 border-r border-[var(--lf-border)] bg-[var(--lf-sidebar)] flex flex-col shrink-0 transition-all duration-200 ease-out md:static md:z-auto shadow-2xl md:shadow-none ${
           sidebarOpen
             ? 'translate-x-0 md:w-72 md:opacity-100'
             : '-translate-x-full md:translate-x-0 md:w-0 md:border-r-0 md:opacity-0 md:overflow-hidden md:pointer-events-none'
         }`}
       >
         {/* Brand + New Room + Collapse */}
-        <div className="h-16 px-4 border-b border-[#928490]/20 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5 font-bold text-[#F3E8EB] tracking-tight">
+        <div className="h-16 px-4 border-b border-[var(--lf-border)] flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5 font-bold text-[var(--lf-text)] tracking-tight">
             <img
               src="./apple-touch-icon.png"
               alt="LinguaFlow"
@@ -205,7 +205,7 @@ export function App() {
             />
             <span>LinguaFlow</span>
             {mode === 'demo' && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#DBC1AD]/20 text-[#DBC1AD] font-semibold">
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--lf-accent-soft)] text-[var(--lf-text)] font-semibold">
                 DEMO
               </span>
             )}
@@ -214,7 +214,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setNewRoomOpen(true)}
-              className="w-8 h-8 rounded-lg bg-[#DBC1AD] hover:bg-[#E6D0BF] text-[#433E49] flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
+              className="w-8 h-8 rounded-lg bg-[var(--lf-accent)] hover:bg-[var(--lf-accent-hover)] text-[var(--lf-accent-fg)] flex items-center justify-center transition cursor-pointer shrink-0 shadow-xs"
               title={t.newChatTooltip}
               aria-label={t.newChatTooltip}
             >
@@ -223,7 +223,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setSidebarOpen(false)}
-              className="w-8 h-8 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-[#F3E8EB] flex items-center justify-center transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg bg-[var(--lf-control)] hover:bg-[var(--lf-control-hover)] border border-[var(--lf-border)] text-[var(--lf-text)] flex items-center justify-center transition cursor-pointer shrink-0"
               title={t.collapseSidebar}
               aria-label={t.collapseSidebar}
             >
@@ -236,7 +236,7 @@ export function App() {
         {/* Room List */}
         <div className="flex-1 overflow-y-auto p-2.5 space-y-1">
           {rooms.length === 0 ? (
-            <div className="px-3 py-8 text-center text-xs text-[#928490]">
+            <div className="px-3 py-8 text-center text-xs text-[var(--lf-text-muted)]">
               {t.noRoomsYet}
             </div>
           ) : (
@@ -249,15 +249,15 @@ export function App() {
                   onClick={() => handleSelectRoom(room.id)}
                   className={`w-full text-left px-3 py-2.5 rounded-xl flex items-center gap-3 transition cursor-pointer ${
                     selected
-                      ? 'bg-[#DBC1AD]/20 border border-[#DBC1AD]/45 text-[#F3E8EB]'
-                      : 'hover:bg-[#433E49]/80 border border-transparent text-[#F3E8EB]/80'
+                      ? 'bg-[var(--lf-accent-soft)] border border-[var(--lf-accent-border)] text-[var(--lf-text)]'
+                      : 'hover:bg-[var(--lf-control)]/70 border border-transparent text-[var(--lf-text)]/85'
                   }`}
                 >
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
                       selected
-                        ? 'bg-[#DBC1AD] text-[#433E49]'
-                        : 'bg-[#433E49] text-[#DBC1AD]'
+                        ? 'bg-[var(--lf-accent)] text-[var(--lf-accent-fg)]'
+                        : 'bg-[var(--lf-control)] text-[var(--lf-accent)]'
                     }`}
                   >
                     {room.type === 'group' ? (
@@ -270,7 +270,7 @@ export function App() {
                     <div className="text-sm font-semibold truncate">
                       {getRoomTitle(room, user.uid, activeLangCode)}
                     </div>
-                    <div className="text-xs text-[#928490] truncate mt-0.5">
+                    <div className="text-xs text-[var(--lf-text-muted)] truncate mt-0.5">
                       {room.lastMessage
                         ? `${room.lastMessage.senderName}: ${room.lastMessage.text}`
                         : t.noMessagesPreview}
@@ -283,31 +283,31 @@ export function App() {
         </div>
 
         {/* User Footer + BYOK Status */}
-        <div className="p-3 border-t border-[#928490]/20 bg-[#312D36] space-y-2">
+        <div className="p-3 border-t border-[var(--lf-border)] bg-[var(--lf-footer)] space-y-2">
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
             className={`w-full px-3 py-2 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer ${
               hasApiKey
-                ? 'border-[#928490]/35 bg-[#433E49] text-[#F3E8EB] hover:bg-[#4D4754]'
-                : 'border-[#DBC1AD]/60 bg-[#DBC1AD]/20 text-[#DBC1AD] hover:bg-[#DBC1AD]/30'
+                ? 'border-[var(--lf-border)] bg-[var(--lf-control)] text-[var(--lf-text)] hover:bg-[var(--lf-control-hover)]/40'
+                : 'border-[var(--lf-accent-border)] bg-[var(--lf-accent-soft)] text-[var(--lf-text)] hover:opacity-90'
             }`}
           >
             <span className="inline-flex items-center gap-1.5 font-medium truncate">
-              <KeyRound className="w-3.5 h-3.5 shrink-0 text-[#DBC1AD]" />
+              <KeyRound className="w-3.5 h-3.5 shrink-0 text-[var(--lf-accent)]" />
               {hasApiKey ? settings.model : t.configureKeyBtn}
             </span>
-            <span className="text-[11px] text-[#DBC1AD] font-medium shrink-0 ml-2">
+            <span className="text-[11px] text-[var(--lf-accent)] font-semibold shrink-0 ml-2">
               {userLang.nativeName}
             </span>
           </button>
 
           <div className="flex items-center justify-between px-1 pt-1">
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#F3E8EB] truncate">
+              <div className="text-xs font-semibold text-[var(--lf-text)] truncate">
                 {user.displayName}
               </div>
-              <div className="text-[11px] text-[#928490] truncate">
+              <div className="text-[11px] text-[var(--lf-text-muted)] truncate">
                 {user.email}
               </div>
             </div>
@@ -315,7 +315,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
-                className="p-1.5 rounded-lg text-[#928490] hover:bg-[#433E49] hover:text-[#F3E8EB] cursor-pointer transition"
+                className="p-1.5 rounded-lg text-[var(--lf-text-muted)] hover:bg-[var(--lf-control)] hover:text-[var(--lf-text)] cursor-pointer transition"
                 title={t.settingsTooltip}
               >
                 <Settings className="w-4 h-4" />
@@ -323,7 +323,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => backend.signOut()}
-                className="p-1.5 rounded-lg text-[#928490] hover:bg-[#433E49] hover:text-rose-300 cursor-pointer transition"
+                className="p-1.5 rounded-lg text-[var(--lf-text-muted)] hover:bg-[var(--lf-control)] hover:text-rose-500 cursor-pointer transition"
                 title={t.signOutTooltip}
               >
                 <LogOut className="w-4 h-4" />
@@ -364,46 +364,48 @@ export function App() {
           onTokenUsageUpdate={setTokenUsage}
         />
       ) : (
-        <div className="flex-1 flex flex-col min-w-0 h-full bg-[#433E49]">
-          <header className="h-16 px-4 border-b border-[#928490]/25 bg-[#3B3640] flex items-center justify-between shrink-0">
+        <div className="flex-1 flex flex-col min-w-0 h-full bg-[var(--lf-bg)]">
+          <header className="h-16 px-4 border-b border-[var(--lf-border)] bg-[var(--lf-header)] flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               {!sidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="w-8 h-8 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-[#F3E8EB] flex items-center justify-center transition cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-lg bg-[var(--lf-control)] hover:bg-[var(--lf-control-hover)] border border-[var(--lf-border)] text-[var(--lf-text)] flex items-center justify-center transition cursor-pointer shrink-0"
                   title={t.expandSidebar}
                   aria-label={t.expandSidebar}
                 >
                   <PanelLeftOpen className="w-4 h-4" />
                 </button>
               )}
-              <span className="font-semibold text-[#F3E8EB]">LinguaFlow</span>
+              <span className="font-semibold text-[var(--lf-text)]">
+                LinguaFlow
+              </span>
             </div>
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}
-              className="w-8 h-8 rounded-lg text-[#DBC1AD] hover:bg-[#433E49] hover:text-[#F3E8EB] flex items-center justify-center transition cursor-pointer"
+              className="w-8 h-8 rounded-lg text-[var(--lf-accent)] hover:bg-[var(--lf-control)] hover:text-[var(--lf-text)] flex items-center justify-center transition cursor-pointer"
               title={t.settingsTooltip}
               aria-label={t.settingsTooltip}
             >
               <Settings className="w-4 h-4" />
             </button>
           </header>
-          <div className="flex-1 flex flex-col items-center justify-center text-[#928490] p-6 text-center">
-            <div className="w-16 h-16 rounded-2xl bg-[#36323B] border border-[#928490]/30 flex items-center justify-center mb-4">
-              <Languages className="w-8 h-8 text-[#DBC1AD]" />
+          <div className="flex-1 flex flex-col items-center justify-center text-[var(--lf-text-muted)] p-6 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-[var(--lf-sidebar)] border border-[var(--lf-border)] flex items-center justify-center mb-4">
+              <Languages className="w-8 h-8 text-[var(--lf-accent)]" />
             </div>
-            <h3 className="text-lg font-semibold text-[#F3E8EB] mb-1">
+            <h3 className="text-lg font-semibold text-[var(--lf-text)] mb-1">
               {t.emptyStateTitle}
             </h3>
-            <p className="text-sm text-[#F3E8EB]/70 max-w-md mb-5">
+            <p className="text-sm text-[var(--lf-text-muted)] max-w-md mb-5">
               {t.emptyStateDesc(userLang.nativeName)}
             </p>
             <button
               type="button"
               onClick={() => setNewRoomOpen(true)}
-              className="px-5 py-2.5 rounded-xl bg-[#DBC1AD] hover:bg-[#E6D0BF] text-sm font-semibold text-[#433E49] cursor-pointer transition shadow-xs"
+              className="px-5 py-2.5 rounded-xl bg-[var(--lf-accent)] hover:bg-[var(--lf-accent-hover)] text-sm font-semibold text-[var(--lf-accent-fg)] cursor-pointer transition shadow-xs"
             >
               {t.emptyStateCta}
             </button>
