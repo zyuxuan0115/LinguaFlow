@@ -15,9 +15,11 @@ import {
 import {
   Timestamp,
   addDoc,
+  arrayRemove,
   arrayUnion,
   collection,
   connectFirestoreEmulator,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -442,6 +444,7 @@ export function createFirebaseBackend(): ChatBackend {
         dmKey: null,
         inviteCode: null,
         memberIds,
+        ownerIds: [currentUser.uid],
         members,
         lastMessage: null,
         createdBy: currentUser.uid,
@@ -497,6 +500,93 @@ export function createFirebaseBackend(): ChatBackend {
         id: updatedSnap.id,
         ...(updatedSnap.data() as Omit<ChatRoom, 'id'>),
       };
+    },
+
+    async removeGroupMember(roomId, currentUid, targetUid) {
+      const { db } = getFirebaseServices();
+      const roomRef = doc(db, 'rooms', roomId);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) throw new Error('Group not found');
+      const room = snap.data() as Omit<ChatRoom, 'id'>;
+      if (room.type !== 'group') throw new Error('Not a group room');
+
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can remove members');
+      }
+      if (ownerIds.includes(targetUid)) {
+        throw new Error('Owners cannot remove other owners');
+      }
+      if (!room.memberIds.includes(targetUid)) {
+        throw new Error('User is not in this group');
+      }
+
+      await updateDoc(roomRef, {
+        memberIds: arrayRemove(targetUid),
+        [`members.${targetUid}`]: deleteField(),
+        ownerIds,
+        updatedAt: serverTimestamp(),
+      });
+    },
+
+    async promoteGroupMemberToOwner(roomId, currentUid, targetUid) {
+      const { db } = getFirebaseServices();
+      const roomRef = doc(db, 'rooms', roomId);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) throw new Error('Group not found');
+      const room = snap.data() as Omit<ChatRoom, 'id'>;
+      if (room.type !== 'group') throw new Error('Not a group room');
+
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can promote members');
+      }
+      if (!room.memberIds.includes(targetUid)) {
+        throw new Error('User is not in this group');
+      }
+      if (ownerIds.includes(targetUid)) {
+        return;
+      }
+
+      const nextOwnerIds = [...ownerIds, targetUid];
+      await updateDoc(roomRef, {
+        [`members.${targetUid}.role`]: 'owner',
+        ownerIds: nextOwnerIds,
+        updatedAt: serverTimestamp(),
+      });
+    },
+
+    async demoteSelfToMember(roomId, currentUid) {
+      const { db } = getFirebaseServices();
+      const roomRef = doc(db, 'rooms', roomId);
+      const snap = await getDoc(roomRef);
+      if (!snap.exists()) throw new Error('Group not found');
+      const room = snap.data() as Omit<ChatRoom, 'id'>;
+      if (room.type !== 'group') throw new Error('Not a group room');
+
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('You are not an owner');
+      }
+      if (ownerIds.length <= 1) {
+        throw new Error('Cannot step down as the only owner');
+      }
+
+      const nextOwnerIds = ownerIds.filter((uid) => uid !== currentUid);
+      await updateDoc(roomRef, {
+        [`members.${currentUid}.role`]: 'member',
+        ownerIds: nextOwnerIds,
+        updatedAt: serverTimestamp(),
+      });
     },
 
     async sendMessage({ roomId, sender, text }) {

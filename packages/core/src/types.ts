@@ -34,6 +34,7 @@ export interface ChatRoom {
   dmKey: string | null;
   inviteCode: string | null;
   memberIds: string[];
+  ownerIds?: string[];
   members: Record<string, RoomMemberInfo>;
   lastMessage: RoomLastMessage | null;
   createdBy: string;

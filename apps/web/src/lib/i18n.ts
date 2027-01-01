@@ -89,6 +89,13 @@ export interface UiStrings {
   invitedSuccess: (email: string) => string;
   inviteFailed: string;
   currentMembersHeading: string;
+  promoteToOwnerBtn: string;
+  removeMemberBtn: string;
+  stepDownToMemberBtn: string;
+  soleOwnerHint: string;
+  promotedSuccess: (name: string) => string;
+  removedSuccess: (name: string) => string;
+  steppedDownSuccess: string;
 
   // New room modal
   newRoomTitle: string;
@@ -218,6 +225,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `已将 ${email} 加入群聊！`,
     inviteFailed: '邀请失败',
     currentMembersHeading: '当前成员',
+    promoteToOwnerBtn: '设为群主',
+    removeMemberBtn: '移除',
+    stepDownToMemberBtn: '降为成员',
+    soleOwnerHint: '群内至少需要保留一位群主',
+    promotedSuccess: (name) => `已将 ${name} 设为群主`,
+    removedSuccess: (name) => `已将 ${name} 移出群聊`,
+    steppedDownSuccess: '你已改为普通群成员',
 
     newRoomTitle: '新建群聊 / 发起私聊',
     createGroupTab: '创建群聊',
@@ -347,6 +361,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `Added ${email} to the group!`,
     inviteFailed: 'Failed to invite member',
     currentMembersHeading: 'Current Members',
+    promoteToOwnerBtn: 'Make Owner',
+    removeMemberBtn: 'Remove',
+    stepDownToMemberBtn: 'Step Down',
+    soleOwnerHint: 'Group must keep at least one owner',
+    promotedSuccess: (name) => `${name} is now a group owner`,
+    removedSuccess: (name) => `Removed ${name} from the group`,
+    steppedDownSuccess: 'You are now a regular member',
 
     newRoomTitle: 'New Group / Direct Message',
     createGroupTab: 'Create Group',
@@ -477,6 +498,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `${email} をグループに追加しました！`,
     inviteFailed: '招待に失敗しました',
     currentMembersHeading: '参加中のメンバー',
+    promoteToOwnerBtn: 'オーナーにする',
+    removeMemberBtn: '削除',
+    stepDownToMemberBtn: 'メンバーに戻る',
+    soleOwnerHint: 'オーナーは最低1人必要です',
+    promotedSuccess: (name) => `${name} をオーナーに設定しました`,
+    removedSuccess: (name) => `${name} をグループから削除しました`,
+    steppedDownSuccess: '一般メンバーに変更しました',
 
     newRoomTitle: '新規グループ / DM',
     createGroupTab: 'グループ作成',
@@ -607,6 +635,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `${email}님을 그룹에 추가했습니다!`,
     inviteFailed: '초대에 실패했습니다',
     currentMembersHeading: '현재 멤버',
+    promoteToOwnerBtn: '방장 지정',
+    removeMemberBtn: '내보내기',
+    stepDownToMemberBtn: '멤버로 전환',
+    soleOwnerHint: '그룹에는 최소 1명의 방장이 필요합니다',
+    promotedSuccess: (name) => `${name}님을 방장으로 지정했습니다`,
+    removedSuccess: (name) => `${name}님을 그룹에서 내보냈습니다`,
+    steppedDownSuccess: '일반 멤버로 전환되었습니다',
 
     newRoomTitle: '새 그룹 / 1:1 채팅',
     createGroupTab: '그룹 만들기',
@@ -737,6 +772,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `¡${email} se unió al grupo!`,
     inviteFailed: 'Error al invitar',
     currentMembersHeading: 'Miembros actuales',
+    promoteToOwnerBtn: 'Hacer admin',
+    removeMemberBtn: 'Eliminar',
+    stepDownToMemberBtn: 'Pasar a miembro',
+    soleOwnerHint: 'El grupo debe tener al menos un admin',
+    promotedSuccess: (name) => `${name} ahora es admin del grupo`,
+    removedSuccess: (name) => `${name} fue eliminado del grupo`,
+    steppedDownSuccess: 'Ahora eres miembro normal',
 
     newRoomTitle: 'Nuevo grupo / Mensaje directo',
     createGroupTab: 'Crear grupo',
@@ -867,6 +909,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `${email} a rejoint le groupe !`,
     inviteFailed: 'Échec de l’invitation',
     currentMembersHeading: 'Membres actuels',
+    promoteToOwnerBtn: 'Nommer admin',
+    removeMemberBtn: 'Retirer',
+    stepDownToMemberBtn: 'Devenir membre',
+    soleOwnerHint: 'Le groupe doit garder au moins un admin',
+    promotedSuccess: (name) => `${name} est maintenant admin`,
+    removedSuccess: (name) => `${name} a été retiré du groupe`,
+    steppedDownSuccess: 'Vous êtes maintenant membre standard',
 
     newRoomTitle: 'Nouveau groupe / Message direct',
     createGroupTab: 'Créer un groupe',
@@ -997,6 +1046,13 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     invitedSuccess: (email) => `${email} wurde zur Gruppe hinzugefügt!`,
     inviteFailed: 'Einladung fehlgeschlagen',
     currentMembersHeading: 'Aktuelle Mitglieder',
+    promoteToOwnerBtn: 'Zum Admin',
+    removeMemberBtn: 'Entfernen',
+    stepDownToMemberBtn: 'Als Mitglied',
+    soleOwnerHint: 'Mindestens ein Admin muss in der Gruppe bleiben',
+    promotedSuccess: (name) => `${name} ist jetzt Admin`,
+    removedSuccess: (name) => `${name} wurde entfernt`,
+    steppedDownSuccess: 'Du bist jetzt reguläres Mitglied',
 
     newRoomTitle: 'Neue Gruppe / Direktnachricht',
     createGroupTab: 'Gruppe erstellen',

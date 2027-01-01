@@ -423,6 +423,7 @@ export function createDemoBackend(): ChatBackend {
         dmKey: null,
         inviteCode: null,
         memberIds,
+        ownerIds: [currentUser.uid],
         members,
         lastMessage: null,
         createdBy: currentUser.uid,
@@ -461,6 +462,65 @@ export function createDemoBackend(): ChatBackend {
       room.updatedAt = Date.now();
       writeDb(db);
       return room;
+    },
+
+    async removeGroupMember(roomId, currentUid, targetUid) {
+      const db = readDb();
+      const room = db.rooms[roomId];
+      if (!room || room.type !== 'group') throw new Error('Group not found');
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can remove members');
+      }
+      if (ownerIds.includes(targetUid)) {
+        throw new Error('Owners cannot remove other owners');
+      }
+      room.memberIds = room.memberIds.filter((uid) => uid !== targetUid);
+      delete room.members[targetUid];
+      room.ownerIds = ownerIds;
+      room.updatedAt = Date.now();
+      writeDb(db);
+    },
+
+    async promoteGroupMemberToOwner(roomId, currentUid, targetUid) {
+      const db = readDb();
+      const room = db.rooms[roomId];
+      if (!room || room.type !== 'group') throw new Error('Group not found');
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('Only group owners can promote members');
+      }
+      if (room.members[targetUid]) {
+        room.members[targetUid].role = 'owner';
+        room.ownerIds = Array.from(new Set([...ownerIds, targetUid]));
+        room.updatedAt = Date.now();
+        writeDb(db);
+      }
+    },
+
+    async demoteSelfToMember(roomId, currentUid) {
+      const db = readDb();
+      const room = db.rooms[roomId];
+      if (!room || room.type !== 'group') throw new Error('Group not found');
+      const ownerIds = Object.entries(room.members ?? {})
+        .filter(([, info]) => info.role === 'owner')
+        .map(([uid]) => uid);
+      if (!ownerIds.includes(currentUid)) {
+        throw new Error('You are not an owner');
+      }
+      if (ownerIds.length <= 1) {
+        throw new Error('Cannot step down as the only owner');
+      }
+      if (room.members[currentUid]) {
+        room.members[currentUid].role = 'member';
+        room.ownerIds = ownerIds.filter((uid) => uid !== currentUid);
+        room.updatedAt = Date.now();
+        writeDb(db);
+      }
     },
 
     async sendMessage({ roomId, sender, text }) {

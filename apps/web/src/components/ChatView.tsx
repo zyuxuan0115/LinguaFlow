@@ -23,7 +23,9 @@ import {
   Loader2,
   PanelLeftOpen,
   Send,
+  ShieldCheck,
   User,
+  UserMinus,
   UserPlus,
   Users,
   X,
@@ -40,6 +42,9 @@ interface ChatViewProps {
   onToggleSidebar: () => void;
   onSendMessage: (text: string) => Promise<void>;
   onInviteMemberByEmail: (email: string) => Promise<void>;
+  onRemoveGroupMember: (targetUid: string) => Promise<void>;
+  onPromoteGroupMember: (targetUid: string) => Promise<void>;
+  onDemoteSelfToMember: () => Promise<void>;
   onOpenSettings: () => void;
   onTokenUsageUpdate: (usage: TokenUsage) => void;
 }
@@ -67,6 +72,9 @@ export function ChatView({
   onToggleSidebar,
   onSendMessage,
   onInviteMemberByEmail,
+  onRemoveGroupMember,
+  onPromoteGroupMember,
+  onDemoteSelfToMember,
   onOpenSettings,
   onTokenUsageUpdate,
 }: ChatViewProps) {
@@ -75,6 +83,7 @@ export function ChatView({
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviting, setInviting] = useState(false);
+  const [busyUid, setBusyUid] = useState<string | null>(null);
   const [inviteFeedback, setInviteFeedback] = useState<{
     ok: boolean;
     message: string;
@@ -134,6 +143,60 @@ export function ChatView({
     }
   };
 
+  const ownerUids = room.memberIds.filter(
+    (uid) => room.members?.[uid]?.role === 'owner',
+  );
+  const isCurrentUserOwner = ownerUids.includes(currentUser.uid);
+  const canStepDown = isCurrentUserOwner && ownerUids.length >= 2;
+
+  const handlePromote = async (uid: string, displayName: string) => {
+    setBusyUid(uid);
+    setInviteFeedback(null);
+    try {
+      await onPromoteGroupMember(uid);
+      setInviteFeedback({ ok: true, message: t.promotedSuccess(displayName) });
+    } catch (err) {
+      setInviteFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : t.actionFailed,
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleRemove = async (uid: string, displayName: string) => {
+    setBusyUid(uid);
+    setInviteFeedback(null);
+    try {
+      await onRemoveGroupMember(uid);
+      setInviteFeedback({ ok: true, message: t.removedSuccess(displayName) });
+    } catch (err) {
+      setInviteFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : t.actionFailed,
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
+  const handleStepDown = async () => {
+    setBusyUid(currentUser.uid);
+    setInviteFeedback(null);
+    try {
+      await onDemoteSelfToMember();
+      setInviteFeedback({ ok: true, message: t.steppedDownSuccess });
+    } catch (err) {
+      setInviteFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : t.actionFailed,
+      });
+    } finally {
+      setBusyUid(null);
+    }
+  };
+
   const handleSend = async () => {
     const trimmed = draft.trim();
     if (!trimmed || sending) return;
@@ -166,22 +229,22 @@ export function ChatView({
   const hasApiKey = Boolean(settings.apiKey.trim());
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#F3E8EB]">
+    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#433E49]">
       {/* Header */}
-      <header className="h-16 px-4 md:px-5 border-b border-[#DBC1AD]/60 flex items-center justify-between gap-3 bg-[#FAF4F5]/95 backdrop-blur-xs shrink-0">
+      <header className="h-16 px-4 md:px-5 border-b border-[#928490]/25 flex items-center justify-between gap-3 bg-[#3B3640]/95 backdrop-blur-xs shrink-0">
         <div className="flex items-center gap-2.5 md:gap-3 min-w-0">
           {!sidebarOpen && (
             <button
               type="button"
               onClick={onToggleSidebar}
-              className="w-8 h-8 rounded-lg bg-[#F3E8EB] hover:bg-[#DBC1AD]/45 border border-[#928490]/30 text-[#433E49] flex items-center justify-center transition cursor-pointer shrink-0"
+              className="w-8 h-8 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-[#F3E8EB] flex items-center justify-center transition cursor-pointer shrink-0"
               title={t.expandSidebar}
               aria-label={t.expandSidebar}
             >
               <PanelLeftOpen className="w-4 h-4" />
             </button>
           )}
-          <div className="w-9 h-9 rounded-xl bg-[#DBC1AD]/45 border border-[#DBC1AD]/80 flex items-center justify-center text-[#433E49] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#DBC1AD]/20 border border-[#DBC1AD]/40 flex items-center justify-center text-[#DBC1AD] shrink-0">
             {room.type === 'group' ? (
               <Hash className="w-4 h-4" />
             ) : (
@@ -189,17 +252,17 @@ export function ChatView({
             )}
           </div>
           <div className="min-w-0">
-            <h2 className="font-semibold text-[#433E49] truncate">
+            <h2 className="font-semibold text-[#F3E8EB] truncate">
               {getRoomTitle(room, currentUser.uid, userLangCode)}
             </h2>
-            <div className="flex items-center gap-2 text-xs text-[#7C707D]">
+            <div className="flex items-center gap-2 text-xs text-[#928490]">
               <span className="inline-flex items-center gap-1">
                 <Users className="w-3 h-3" />
                 {t.memberCount(room.memberIds.length)}
               </span>
               <span>·</span>
-              <span className="inline-flex items-center gap-1 text-[#433E49] font-medium">
-                <Languages className="w-3 h-3 text-[#928490]" />
+              <span className="inline-flex items-center gap-1 text-[#DBC1AD] font-medium">
+                <Languages className="w-3 h-3" />
                 {t.receivingLang(targetLang.nativeName)}
               </span>
             </div>
@@ -210,10 +273,10 @@ export function ChatView({
           <button
             type="button"
             onClick={() => setInviteOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F3E8EB] hover:bg-[#DBC1AD]/50 border border-[#928490]/30 text-xs font-medium text-[#433E49] transition cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#433E49] hover:bg-[#524C59] border border-[#928490]/35 text-xs font-medium text-[#F3E8EB] transition cursor-pointer shrink-0"
             title={t.inviteMembersTooltip}
           >
-            <UserPlus className="w-3.5 h-3.5 text-[#928490]" />
+            <UserPlus className="w-3.5 h-3.5 text-[#DBC1AD]" />
             <span>{t.inviteMembersBtn}</span>
           </button>
         )}
@@ -221,15 +284,15 @@ export function ChatView({
 
       {/* Non-blocking BYOK banner when no API Key */}
       {!hasApiKey && (
-        <div className="px-5 py-2.5 bg-[#DBC1AD]/40 border-b border-[#DBC1AD]/80 flex items-center justify-between gap-3 text-xs text-[#433E49] shrink-0">
+        <div className="px-5 py-2.5 bg-[#DBC1AD]/20 border-b border-[#DBC1AD]/35 flex items-center justify-between gap-3 text-xs text-[#F3E8EB] shrink-0">
           <div className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-[#433E49] shrink-0" />
+            <KeyRound className="w-4 h-4 text-[#DBC1AD] shrink-0" />
             <span>{t.noApiKeyBanner}</span>
           </div>
           <button
             type="button"
             onClick={onOpenSettings}
-            className="px-3 py-1 rounded-md bg-[#433E49] hover:bg-[#322E37] text-[#F3E8EB] font-medium whitespace-nowrap cursor-pointer transition"
+            className="px-3 py-1 rounded-md bg-[#DBC1AD] hover:bg-[#E6D0BF] text-[#433E49] font-semibold whitespace-nowrap cursor-pointer transition"
           >
             {t.goConfigureKey}
           </button>
@@ -238,15 +301,15 @@ export function ChatView({
 
       {/* Translation error banner */}
       {error && (
-        <div className="px-5 py-2 bg-rose-50 border-b border-rose-200 flex items-center justify-between gap-3 text-xs text-rose-800 shrink-0">
+        <div className="px-5 py-2 bg-rose-500/20 border-b border-rose-400/30 flex items-center justify-between gap-3 text-xs text-rose-100 shrink-0">
           <div className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+            <AlertTriangle className="w-4 h-4 text-rose-300 shrink-0" />
             <span>{t.translationFailed(error)}</span>
           </div>
           <button
             type="button"
             onClick={clearError}
-            className="underline hover:text-rose-950 cursor-pointer"
+            className="underline hover:text-white cursor-pointer"
           >
             {t.dismiss}
           </button>
@@ -256,11 +319,11 @@ export function ChatView({
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center text-[#7C707D] text-sm">
-            <div className="w-14 h-14 rounded-2xl bg-[#DBC1AD]/30 border border-[#DBC1AD]/60 flex items-center justify-center mb-3">
-              <Languages className="w-7 h-7 text-[#928490]" />
+          <div className="h-full flex flex-col items-center justify-center text-center text-[#928490] text-sm">
+            <div className="w-14 h-14 rounded-2xl bg-[#36323B] border border-[#928490]/30 flex items-center justify-center mb-3">
+              <Languages className="w-7 h-7 text-[#DBC1AD]" />
             </div>
-            <p className="text-[#433E49] font-medium">{t.emptyMessagesTitle}</p>
+            <p className="text-[#F3E8EB] font-medium">{t.emptyMessagesTitle}</p>
             <p className="text-xs text-[#928490] mt-1">
               {t.emptyMessagesSubtitle}
             </p>
@@ -290,9 +353,9 @@ export function ChatView({
                 key={msg.id}
                 className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
               >
-                <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-[#7C707D]">
+                <div className="flex items-center gap-2 mb-1 px-1 text-[11px] text-[#928490]">
                   {!isMine && (
-                    <span className="font-semibold text-[#433E49]">
+                    <span className="font-semibold text-[#DBC1AD]">
                       {msg.senderName}
                     </span>
                   )}
@@ -300,10 +363,10 @@ export function ChatView({
                 </div>
 
                 <div
-                  className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-xs ${
+                  className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
                     isMine
-                      ? 'bg-[#433E49] text-[#F3E8EB] rounded-br-sm'
-                      : 'bg-white text-[#433E49] border border-[#DBC1AD]/70 rounded-bl-sm'
+                      ? 'bg-[#DBC1AD] text-[#433E49] rounded-br-sm'
+                      : 'bg-[#F3E8EB] text-[#433E49] rounded-bl-sm'
                   }`}
                 >
                   <div className="whitespace-pre-wrap break-words">
@@ -311,11 +374,7 @@ export function ChatView({
                   </div>
 
                   {isTranslating && (
-                    <div
-                      className={`mt-1.5 inline-flex items-center gap-1.5 text-[11px] ${
-                        isMine ? 'text-[#DBC1AD]' : 'text-[#928490]'
-                      }`}
-                    >
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[#6E636E]">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       {t.translatingWith(settings.model)}
                     </div>
@@ -325,8 +384,8 @@ export function ChatView({
                     <div
                       className={`mt-2 pt-1.5 border-t flex items-center justify-between gap-3 text-[11px] ${
                         isMine
-                          ? 'border-[#F3E8EB]/20 text-[#DBC1AD]'
-                          : 'border-[#DBC1AD]/50 text-[#928490]'
+                          ? 'border-[#433E49]/15 text-[#5D545E]'
+                          : 'border-[#928490]/25 text-[#7C707D]'
                       }`}
                     >
                       <span>
@@ -338,11 +397,7 @@ export function ChatView({
                       <button
                         type="button"
                         onClick={() => toggleOriginal(msg.id)}
-                        className={`underline cursor-pointer ${
-                          isMine
-                            ? 'hover:text-white'
-                            : 'hover:text-[#433E49]'
-                        }`}
+                        className="underline hover:text-[#433E49] cursor-pointer font-medium"
                       >
                         {showOriginal ? t.hideOriginal : t.showOriginal}
                       </button>
@@ -353,8 +408,8 @@ export function ChatView({
                     <div
                       className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-xs whitespace-pre-wrap break-words ${
                         isMine
-                          ? 'bg-black/20 text-[#F3E8EB]/90'
-                          : 'bg-[#F3E8EB]/80 text-[#433E49]/85'
+                          ? 'bg-[#433E49]/10 text-[#433E49]'
+                          : 'bg-[#928490]/15 text-[#433E49]'
                       }`}
                     >
                       {msg.originalText}
@@ -369,8 +424,8 @@ export function ChatView({
       </div>
 
       {/* Composer */}
-      <div className="p-4 border-t border-[#DBC1AD]/60 bg-[#FAF4F5]/90 shrink-0">
-        <div className="flex items-end gap-2.5 rounded-2xl border border-[#928490]/35 bg-white px-3 py-2 focus-within:border-[#433E49] transition shadow-xs">
+      <div className="p-4 border-t border-[#928490]/25 bg-[#3B3640] shrink-0">
+        <div className="flex items-end gap-2.5 rounded-2xl border border-[#928490]/35 bg-[#F3E8EB] px-3 py-2 focus-within:border-[#DBC1AD] transition shadow-xs">
           <textarea
             rows={1}
             value={draft}
@@ -458,21 +513,79 @@ export function ChatView({
               <div className="text-xs font-medium text-[#7C707D] mb-2">
                 {t.currentMembersHeading}
               </div>
-              <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+              <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
                 {room.memberIds.map((uid) => {
                   const info = room.members?.[uid];
+                  const name = info?.displayName || uid;
+                  const isOwner = info?.role === 'owner';
+                  const isMe = uid === currentUser.uid;
+                  const isBusy = busyUid === uid;
+
                   return (
                     <div
                       key={uid}
-                      className="flex items-center justify-between rounded-lg bg-white border border-[#DBC1AD]/50 px-3 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg bg-white border border-[#DBC1AD]/50 px-3 py-2 text-xs"
                     >
-                      <span className="font-medium text-[#433E49] truncate">
-                        {info?.displayName || uid}
-                        {uid === currentUser.uid ? t.meSuffix : ''}
-                      </span>
-                      <span className="text-[11px] text-[#928490] shrink-0 ml-2">
-                        {info?.role === 'owner' ? t.ownerRole : t.memberRole}
-                      </span>
+                      <div className="min-w-0 flex items-center gap-2">
+                        <span className="font-medium text-[#433E49] truncate">
+                          {name}
+                          {isMe ? t.meSuffix : ''}
+                        </span>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded font-medium shrink-0 ${
+                            isOwner
+                              ? 'bg-[#DBC1AD]/55 text-[#433E49]'
+                              : 'bg-[#F3E8EB] text-[#7C707D]'
+                          }`}
+                        >
+                          {isOwner ? t.ownerRole : t.memberRole}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {/* Owner can promote non-owner members and remove non-owner members */}
+                        {isCurrentUserOwner && !isMe && !isOwner && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handlePromote(uid, name)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-[#F3E8EB] hover:bg-[#DBC1AD]/55 text-[#433E49] text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                              title={t.promoteToOwnerBtn}
+                            >
+                              <ShieldCheck className="w-3 h-3" />
+                              <span>{t.promoteToOwnerBtn}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRemove(uid, name)}
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-medium transition cursor-pointer disabled:opacity-50"
+                              title={t.removeMemberBtn}
+                            >
+                              <UserMinus className="w-3 h-3" />
+                              <span>{t.removeMemberBtn}</span>
+                            </button>
+                          </>
+                        )}
+
+                        {/* Owner can demote themselves to member ONLY if another owner exists */}
+                        {isCurrentUserOwner && isMe && isOwner && (
+                          <button
+                            type="button"
+                            disabled={!canStepDown || isBusy}
+                            onClick={handleStepDown}
+                            className="px-2 py-1 rounded-md bg-[#F3E8EB] hover:bg-[#DBC1AD]/55 text-[#433E49] text-[11px] font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            title={
+                              canStepDown
+                                ? t.stepDownToMemberBtn
+                                : t.soleOwnerHint
+                            }
+                          >
+                            {t.stepDownToMemberBtn}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}

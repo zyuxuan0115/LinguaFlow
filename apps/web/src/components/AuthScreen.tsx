@@ -84,10 +84,10 @@ export function AuthScreen({
   };
 
   return (
-    <div className="min-h-screen bg-[#F3E8EB] text-[#433E49] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-[#433E49] text-[#F3E8EB] flex items-center justify-center p-4">
       <div className="w-full max-w-4xl grid md:grid-cols-2 gap-6 items-stretch">
-        {/* Left brand panel — Deep Charcoal Plum (#433E49) editorial card */}
-        <div className="rounded-2xl border border-[#433E49]/15 bg-gradient-to-br from-[#433E49] via-[#534B59] to-[#685D6A] p-7 text-[#F3E8EB] flex flex-col justify-between shadow-lg">
+        {/* Left brand panel — Deeper charcoal plum */}
+        <div className="rounded-2xl border border-[#928490]/25 bg-gradient-to-br from-[#342F39] via-[#3D3743] to-[#4A4351] p-7 text-[#F3E8EB] flex flex-col justify-between shadow-xl">
           <div>
             <div className="flex items-center justify-between mb-6">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#DBC1AD]/20 border border-[#DBC1AD]/40 text-[#DBC1AD] text-xs font-medium">
@@ -164,8 +164,8 @@ export function AuthScreen({
           </div>
         </div>
 
-        {/* Right auth card — Clean Warm Cream / White */}
-        <div className="rounded-2xl border border-[#DBC1AD]/65 bg-white/90 backdrop-blur-xs p-7 flex flex-col justify-center shadow-sm">
+        {/* Right auth card — Light Blush Cream (#F3E8EB) card on dark charcoal canvas */}
+        <div className="rounded-2xl border border-[#DBC1AD]/40 bg-[#F3E8EB] text-[#433E49] p-7 flex flex-col justify-center shadow-xl">
           {/* Quick UI Language Switcher */}
           <div className="flex justify-end mb-4">
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#F3E8EB] border border-[#DBC1AD]/70 px-2.5 py-1">

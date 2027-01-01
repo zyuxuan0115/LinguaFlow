@@ -32,6 +32,7 @@ rules_version = '2';
 //   - dmKey: string | null (required key, 1..256 chars or null, immutable)
 //   - inviteCode: string | null (required key, null for new rooms or 6..16 chars for legacy rooms, immutable)
 //   - memberIds: list<string> (required, size 1..100; size == 2 for 'dm', 1..50 on 'group' create)
+//   - ownerIds: list<string> (optional for legacy rooms, 'group' only, size 1..50, subset of memberIds)
 //   - members: map<uid, MemberEntry> (required, size == memberIds.size(), keys match memberIds)
 //       MemberEntry: { displayName: string (1..80), photoURL: string|null, role: 'owner'|'member', joinedAt: timestamp }
 //   - lastMessage: map | null (required key)
@@ -195,6 +196,19 @@ service cloud.firestore {
         'dmKey',
         'inviteCode',
         'memberIds',
+        'ownerIds',
+        'members',
+        'lastMessage',
+        'createdBy',
+        'createdAt',
+        'updatedAt'
+      ];
+      let requiredFields = [
+        'type',
+        'name',
+        'dmKey',
+        'inviteCode',
+        'memberIds',
         'members',
         'lastMessage',
         'createdBy',
@@ -202,7 +216,7 @@ service cloud.firestore {
         'updatedAt'
       ];
       return data.keys().hasOnly(allowedFields) &&
-        data.keys().hasAll(allowedFields) &&
+        data.keys().hasAll(requiredFields) &&
         data.type in ['dm', 'group'] &&
         isValidString(data.name, 0, 80) &&
         (data.dmKey == null || isValidString(data.dmKey, 1, 256)) &&
@@ -210,6 +224,13 @@ service cloud.firestore {
         data.memberIds is list &&
         data.memberIds.size() >= 1 &&
         data.memberIds.size() <= 100 &&
+        (!('ownerIds' in data) || (
+          data.type == 'group' &&
+          data.ownerIds is list &&
+          data.ownerIds.size() >= 1 &&
+          data.ownerIds.size() <= 50 &&
+          data.memberIds.hasAll(data.ownerIds)
+        )) &&
         data.members is map &&
         data.members.size() == data.memberIds.size() &&
         data.members.keys().hasAll(data.memberIds) &&
@@ -295,6 +316,114 @@ service cloud.firestore {
         request.resource.data.members[newUid].role == 'member';
     }
 
+    // Room owner helper: caller must be an existing owner in members (and ownerIds when present)
+    function isExistingOwner() {
+      return request.auth.uid in resource.data.memberIds &&
+        request.auth.uid in resource.data.members &&
+        resource.data.members[request.auth.uid].role == 'owner' &&
+        (!('ownerIds' in resource.data) || request.auth.uid in resource.data.ownerIds);
+    }
+
+    // Room update helper: Branch C (owner removes a non-owner member)
+    function isValidRemoveMemberUpdate() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let membersDiff = request.resource.data.members.diff(resource.data.members);
+
+      return resource.data.type == 'group' &&
+        isExistingOwner() &&
+        changedKeys.hasOnly(['memberIds', 'members', 'ownerIds', 'updatedAt']) &&
+        resource.data.memberIds.hasAll(request.resource.data.memberIds) &&
+        request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1 &&
+        membersDiff.removedKeys().size() == 1 &&
+        membersDiff.addedKeys().size() == 0 &&
+        membersDiff.changedKeys().size() == 0 &&
+        'ownerIds' in request.resource.data &&
+        request.resource.data.ownerIds is list &&
+        request.resource.data.memberIds.hasAll(request.resource.data.ownerIds) &&
+        (
+          ('ownerIds' in resource.data &&
+            request.resource.data.ownerIds.size() == resource.data.ownerIds.size() &&
+            request.resource.data.ownerIds.hasAll(resource.data.ownerIds) &&
+            resource.data.ownerIds.hasAll(request.resource.data.ownerIds)) ||
+          (!('ownerIds' in resource.data) &&
+            request.auth.uid in request.resource.data.memberIds &&
+            request.auth.uid in request.resource.data.ownerIds &&
+            request.resource.data.ownerIds.size() >= 1)
+        );
+    }
+
+    // Helper for Branch D: validates the single promoted member entry and ownerIds transition
+    function isValidPromotedMember(membersDiff, promotedUid) {
+      return promotedUid in resource.data.members &&
+        resource.data.members[promotedUid].role == 'member' &&
+        membersDiff.changedKeys().hasOnly([promotedUid]) &&
+        isValidMemberEntry(request.resource.data.members[promotedUid]) &&
+        request.resource.data.members[promotedUid].role == 'owner' &&
+        request.resource.data.members[promotedUid].displayName == resource.data.members[promotedUid].displayName &&
+        request.resource.data.members[promotedUid].photoURL == resource.data.members[promotedUid].photoURL &&
+        request.resource.data.members[promotedUid].joinedAt == resource.data.members[promotedUid].joinedAt &&
+        (
+          ('ownerIds' in resource.data &&
+            !(promotedUid in resource.data.ownerIds) &&
+            request.resource.data.ownerIds.hasAll(resource.data.ownerIds) &&
+            request.resource.data.ownerIds.size() == resource.data.ownerIds.size() + 1) ||
+          (!('ownerIds' in resource.data) &&
+            request.auth.uid in request.resource.data.ownerIds &&
+            request.resource.data.ownerIds.size() >= 2)
+        );
+    }
+
+    // Room update helper: Branch D (owner promotes an existing member to owner)
+    function isValidPromoteOwnerUpdate() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let membersDiff = request.resource.data.members.diff(resource.data.members);
+
+      return resource.data.type == 'group' &&
+        isExistingOwner() &&
+        changedKeys.hasOnly(['members', 'ownerIds', 'updatedAt']) &&
+        membersDiff.changedKeys().size() == 1 &&
+        membersDiff.addedKeys().size() == 0 &&
+        membersDiff.removedKeys().size() == 0 &&
+        'ownerIds' in request.resource.data &&
+        request.resource.data.ownerIds is list &&
+        request.resource.data.ownerIds.size() >= 2 &&
+        request.resource.data.memberIds.hasAll(request.resource.data.ownerIds) &&
+        isValidPromotedMember(
+          membersDiff,
+          request.resource.data.ownerIds[request.resource.data.ownerIds.size() - 1]
+        );
+    }
+
+    // Room update helper: Branch E (owner demotes self to member; sole owner blocked)
+    function isValidSelfDemoteUpdate() {
+      let changedKeys = request.resource.data.diff(resource.data).affectedKeys();
+      let membersDiff = request.resource.data.members.diff(resource.data.members);
+
+      return resource.data.type == 'group' &&
+        isExistingOwner() &&
+        changedKeys.hasOnly(['members', 'ownerIds', 'updatedAt']) &&
+        membersDiff.changedKeys().size() == 1 &&
+        membersDiff.changedKeys().hasOnly([request.auth.uid]) &&
+        membersDiff.addedKeys().size() == 0 &&
+        membersDiff.removedKeys().size() == 0 &&
+        isValidMemberEntry(request.resource.data.members[request.auth.uid]) &&
+        request.resource.data.members[request.auth.uid].role == 'member' &&
+        request.resource.data.members[request.auth.uid].displayName == resource.data.members[request.auth.uid].displayName &&
+        request.resource.data.members[request.auth.uid].photoURL == resource.data.members[request.auth.uid].photoURL &&
+        request.resource.data.members[request.auth.uid].joinedAt == resource.data.members[request.auth.uid].joinedAt &&
+        'ownerIds' in request.resource.data &&
+        request.resource.data.ownerIds is list &&
+        request.resource.data.ownerIds.size() >= 1 &&
+        !(request.auth.uid in request.resource.data.ownerIds) &&
+        request.resource.data.memberIds.hasAll(request.resource.data.ownerIds) &&
+        (
+          !('ownerIds' in resource.data) ||
+          (resource.data.ownerIds.size() >= 2 &&
+            resource.data.ownerIds.hasAll(request.resource.data.ownerIds) &&
+            request.resource.data.ownerIds.size() == resource.data.ownerIds.size() - 1)
+        );
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -335,12 +464,20 @@ service cloud.firestore {
         (
           request.resource.data.type == 'dm' ||
           (request.resource.data.type == 'group' &&
-            request.resource.data.memberIds.size() <= 50)
+            request.resource.data.memberIds.size() <= 50 &&
+            (!('ownerIds' in request.resource.data) ||
+              request.resource.data.ownerIds == [request.auth.uid]))
         );
 
       allow update: if isAuthenticated() &&
         isValidRoom(request.resource.data) &&
-        (isValidMemberRoomUpdate() || isValidAddMemberUpdate());
+        (
+          isValidMemberRoomUpdate() ||
+          isValidAddMemberUpdate() ||
+          isValidRemoveMemberUpdate() ||
+          isValidPromoteOwnerUpdate() ||
+          isValidSelfDemoteUpdate()
+        );
 
       allow delete: if false;
 

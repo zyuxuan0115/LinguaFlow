@@ -48,6 +48,17 @@ export interface ChatBackend {
     roomId: string,
     targetEmail: string,
   ): Promise<ChatRoom>;
+  removeGroupMember(
+    roomId: string,
+    currentUid: string,
+    targetUid: string,
+  ): Promise<void>;
+  promoteGroupMemberToOwner(
+    roomId: string,
+    currentUid: string,
+    targetUid: string,
+  ): Promise<void>;
+  demoteSelfToMember(roomId: string, currentUid: string): Promise<void>;
   sendMessage(params: {
     roomId: string;
     sender: UserProfile;
