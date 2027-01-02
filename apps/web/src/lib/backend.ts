@@ -73,6 +73,7 @@ export interface ChatBackend {
     roomId: string;
     sender: UserProfile;
     text: string;
+    imageDataUrl?: string | null;
   }): Promise<void>;
 }
 

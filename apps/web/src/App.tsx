@@ -356,8 +356,13 @@ export function App() {
           settings={settings}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
-          onSendMessage={(text) =>
-            backend.sendMessage({ roomId: activeRoom.id, sender: user, text })
+          onSendMessage={(text, imageDataUrl) =>
+            backend.sendMessage({
+              roomId: activeRoom.id,
+              sender: user,
+              text,
+              imageDataUrl,
+            })
           }
           onInviteMemberByEmail={(email) =>
             backend.addMemberToGroupByEmail(activeRoom.id, user, email)

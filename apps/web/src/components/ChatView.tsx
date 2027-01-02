@@ -2,6 +2,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
+  type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
@@ -22,6 +24,7 @@ import {
   CheckCircle2,
   Copy,
   Hash,
+  ImagePlus,
   KeyRound,
   Languages,
   Loader2,
@@ -38,6 +41,7 @@ import {
 } from 'lucide-react';
 import { useAutoTranslate } from '../hooks/useAutoTranslate';
 import { getUiStrings } from '../lib/i18n';
+import { compressImageToDataUrl } from '../lib/imageUtils';
 
 interface ChatViewProps {
   room: ChatRoom;
@@ -47,7 +51,7 @@ interface ChatViewProps {
   settings: ByokSettings;
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
-  onSendMessage: (text: string) => Promise<void>;
+  onSendMessage: (text: string, imageDataUrl?: string | null) => Promise<void>;
   onInviteMemberByEmail: (email: string) => Promise<InviteMemberResult>;
   onCancelPendingInvite: (inviteId: string) => Promise<void>;
   onRemoveGroupMember: (targetUid: string) => Promise<void>;
@@ -91,6 +95,10 @@ export function ChatView({
   onTokenUsageUpdate,
 }: ChatViewProps) {
   const [draft, setDraft] = useState('');
+  const [pendingImage, setPendingImage] = useState<string | null>(null);
+  const [processingImage, setProcessingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
@@ -108,6 +116,8 @@ export function ChatView({
   );
   const bottomRef = useRef<HTMLDivElement>(null);
   const inviteDialogRef = useRef<HTMLDialogElement>(null);
+  const lightboxDialogRef = useRef<HTMLDialogElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const userLangCode = resolveSupportedLanguage(currentUser.preferredLanguage);
   const t = getUiStrings(userLangCode);
@@ -123,6 +133,21 @@ export function ChatView({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, room.id]);
+
+  useEffect(() => {
+    setPendingImage(null);
+    setImageError(null);
+  }, [room.id]);
+
+  useEffect(() => {
+    const dialog = lightboxDialogRef.current;
+    if (!dialog) return;
+    if (lightboxSrc && !dialog.open) {
+      dialog.showModal();
+    } else if (!lightboxSrc && dialog.open) {
+      dialog.close();
+    }
+  }, [lightboxSrc]);
 
   useEffect(() => {
     const dialog = inviteDialogRef.current;
@@ -257,13 +282,60 @@ export function ChatView({
     }
   };
 
+  const handleImageFile = async (file: File) => {
+    setImageError(null);
+    setProcessingImage(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setPendingImage(dataUrl);
+    } catch (err) {
+      setImageError(
+        err instanceof Error ? err.message : t.imageProcessFailed,
+      );
+    } finally {
+      setProcessingImage(false);
+    }
+  };
+
+  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) {
+      void handleImageFile(file);
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (const item of Array.from(items)) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) {
+          e.preventDefault();
+          void handleImageFile(file);
+          return;
+        }
+      }
+    }
+  };
+
   const handleSend = async () => {
     const trimmed = draft.trim();
-    if (!trimmed || sending) return;
+    if ((!trimmed && !pendingImage) || sending || processingImage) return;
     setSending(true);
+    setImageError(null);
+    const imageToSend = pendingImage;
     try {
       setDraft('');
-      await onSendMessage(trimmed);
+      setPendingImage(null);
+      await onSendMessage(trimmed, imageToSend);
+    } catch (err) {
+      setDraft(trimmed);
+      setPendingImage(imageToSend);
+      setImageError(
+        err instanceof Error ? err.message : t.actionFailed,
+      );
     } finally {
       setSending(false);
     }
@@ -431,9 +503,28 @@ export function ChatView({
                       : 'bg-[var(--lf-bubble-other-bg)] text-[var(--lf-bubble-other-fg)] border border-[var(--lf-bubble-other-border)] rounded-bl-sm'
                   }`}
                 >
-                  <div className="whitespace-pre-wrap break-words">
-                    {displayText}
-                  </div>
+                  {msg.imageDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxSrc(msg.imageDataUrl!)}
+                      className={`block overflow-hidden rounded-xl cursor-zoom-in ${
+                        displayText ? 'mb-2' : ''
+                      }`}
+                    >
+                      <img
+                        src={msg.imageDataUrl}
+                        alt="Attached"
+                        loading="lazy"
+                        className="max-h-72 max-w-full rounded-xl object-contain"
+                      />
+                    </button>
+                  )}
+
+                  {displayText && (
+                    <div className="whitespace-pre-wrap break-words">
+                      {displayText}
+                    </div>
+                  )}
 
                   {isTranslating && (
                     <div
@@ -492,19 +583,73 @@ export function ChatView({
       </div>
 
       {/* Composer */}
-      <div className="p-4 border-t border-[var(--lf-border)] bg-[var(--lf-header)] shrink-0">
-        <div className="flex items-end gap-2.5 rounded-2xl border border-[var(--lf-composer-border)] bg-[var(--lf-composer-bg)] px-3 py-2 focus-within:border-[var(--lf-accent)] transition shadow-xs">
+      <div className="p-4 border-t border-[var(--lf-border)] bg-[var(--lf-header)] shrink-0 space-y-2">
+        {imageError && (
+          <div className="rounded-lg bg-rose-500/15 border border-rose-400/30 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-100 flex items-center justify-between gap-2">
+            <span>{imageError}</span>
+            <button
+              type="button"
+              onClick={() => setImageError(null)}
+              className="underline cursor-pointer"
+            >
+              {t.dismiss}
+            </button>
+          </div>
+        )}
+
+        {pendingImage && (
+          <div className="inline-flex items-start gap-2 rounded-xl bg-[var(--lf-control)] border border-[var(--lf-border)] p-2">
+            <img
+              src={pendingImage}
+              alt="Preview"
+              className="h-20 w-20 rounded-lg object-cover"
+            />
+            <button
+              type="button"
+              onClick={() => setPendingImage(null)}
+              className="p-1 rounded-full bg-[var(--lf-accent)] text-[var(--lf-accent-fg)] hover:opacity-85 cursor-pointer"
+              aria-label={t.removeImageAria}
+              title={t.removeImageAria}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-end gap-2 rounded-2xl border border-[var(--lf-composer-border)] bg-[var(--lf-composer-bg)] px-2.5 py-2 focus-within:border-[var(--lf-accent)] transition shadow-xs">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={processingImage || sending}
+            onClick={() => fileInputRef.current?.click()}
+            className="p-2 rounded-xl text-[var(--lf-composer-fg)] hover:bg-black/10 disabled:opacity-40 transition cursor-pointer shrink-0"
+            title={t.attachImageTooltip}
+            aria-label={t.attachImageTooltip}
+          >
+            {processingImage ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <ImagePlus className="w-4 h-4" />
+            )}
+          </button>
           <textarea
             rows={1}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
             placeholder={t.composerPlaceholder(targetLang.nativeName)}
             className="flex-1 resize-none bg-transparent py-1.5 text-sm text-[var(--lf-composer-fg)] placeholder:text-[var(--lf-composer-placeholder)] focus:outline-none max-h-32"
           />
           <button
             type="button"
-            disabled={!draft.trim() || sending}
+            disabled={(!draft.trim() && !pendingImage) || sending || processingImage}
             onClick={handleSend}
             className="p-2 rounded-xl bg-[var(--lf-composer-btn-bg)] hover:bg-[var(--lf-composer-btn-hover)] disabled:opacity-35 text-[var(--lf-composer-btn-fg)] transition cursor-pointer shrink-0"
             aria-label={t.sendMessageAria}
@@ -513,6 +658,34 @@ export function ChatView({
           </button>
         </div>
       </div>
+
+      {/* Image Lightbox */}
+      <dialog
+        ref={lightboxDialogRef}
+        onClose={() => setLightboxSrc(null)}
+        onClick={(e) => {
+          if (e.target === lightboxDialogRef.current) setLightboxSrc(null);
+        }}
+        className="m-auto max-w-[92vw] max-h-[90vh] bg-transparent p-0 border-0 outline-none"
+      >
+        {lightboxSrc && (
+          <div className="relative">
+            <img
+              src={lightboxSrc}
+              alt="Full size"
+              className="max-w-[90vw] max-h-[85vh] rounded-2xl shadow-2xl object-contain"
+            />
+            <button
+              type="button"
+              onClick={() => setLightboxSrc(null)}
+              className="absolute top-3 right-3 p-2 rounded-full bg-black/65 hover:bg-black/85 text-white cursor-pointer"
+              aria-label={t.close}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </dialog>
 
       {/* Group Members & Email Invite Dialog */}
       {room.type === 'group' && (

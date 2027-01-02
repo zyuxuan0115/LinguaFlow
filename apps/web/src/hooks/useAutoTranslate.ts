@@ -106,6 +106,7 @@ export function useAutoTranslate({
 
       // 3. Find messages that still need live translation
       const needed = messages.filter((m) => {
+        if (!m.originalText.trim()) return false;
         if (translationsRef.current[m.id] || cachedMap[m.id]) return false;
         if (inFlightRef.current.has(m.id)) return false;
         if (

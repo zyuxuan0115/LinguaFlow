@@ -365,6 +365,10 @@ export function createFirebaseBackend(): ChatBackend {
               senderId: String(data.senderId ?? ''),
               senderName: String(data.senderName ?? 'User'),
               originalText: String(data.originalText ?? ''),
+              imageDataUrl:
+                typeof data.imageDataUrl === 'string'
+                  ? data.imageDataUrl
+                  : null,
               sourceLanguage: String(data.sourceLanguage ?? 'auto'),
               createdAtMs: toMs(data.createdAt),
             };
@@ -721,23 +725,35 @@ export function createFirebaseBackend(): ChatBackend {
       await deleteDoc(roomRef);
     },
 
-    async sendMessage({ roomId, sender, text }) {
+    async sendMessage({ roomId, sender, text, imageDataUrl }) {
       const { db } = getFirebaseServices();
       const trimmed = text.trim();
-      if (!trimmed) return;
+      const cleanImage = imageDataUrl?.trim() || null;
+      if (!trimmed && !cleanImage) return;
 
       const now = serverTimestamp();
-      await addDoc(collection(db, 'rooms', roomId, 'messages'), {
+      const msgPayload: Record<string, unknown> = {
         senderId: sender.uid,
         senderName: sender.displayName,
         originalText: trimmed,
         sourceLanguage: sender.preferredLanguage || 'auto',
         createdAt: now,
-      });
+      };
+      if (cleanImage) {
+        msgPayload.imageDataUrl = cleanImage;
+      }
+
+      await addDoc(collection(db, 'rooms', roomId, 'messages'), msgPayload);
+
+      const previewText = trimmed
+        ? cleanImage
+          ? `📷 ${trimmed}`.slice(0, 140)
+          : trimmed.slice(0, 140)
+        : '📷 [Image]';
 
       await updateDoc(doc(db, 'rooms', roomId), {
         lastMessage: {
-          text: trimmed.slice(0, 140),
+          text: previewText,
           senderId: sender.uid,
           senderName: sender.displayName,
           sourceLanguage: sender.preferredLanguage || 'auto',

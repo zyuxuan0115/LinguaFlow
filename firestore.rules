@@ -47,9 +47,11 @@ rules_version = '2';
 // Fields:
 //   - senderId: string (required, 1..128 chars, must match request.auth.uid)
 //   - senderName: string (required, 1..80 chars)
-//   - originalText: string (required, 1..4000 chars)
+//   - originalText: string (required, 0..4000 chars; >= 1 char if no imageDataUrl)
 //   - sourceLanguage: string (required, 2..16 chars)
 //   - createdAt: timestamp (required)
+//   - imageDataUrl: string | null (optional, base64 data:image/(jpeg|jpg|png|webp|gif) 20..450000 chars or null)
+//   * Messages must have non-empty originalText, a valid imageDataUrl string, or both.
 //   * Messages are immutable (update: false); group owners may delete messages during room cleanup.
 //
 // Collection: pendingInvites
@@ -116,6 +118,15 @@ service cloud.firestore {
 
     function isValidPhotoUrl(val) {
       return val == null || isValidUrl(val);
+    }
+
+    function isValidImageDataUrl(val) {
+      return val == null || (
+        val is string &&
+        val.size() >= 20 &&
+        val.size() <= 450000 &&
+        val.matches('^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$')
+      );
     }
 
     function isRoomMember(roomId) {
@@ -286,15 +297,25 @@ service cloud.firestore {
         'senderName',
         'originalText',
         'sourceLanguage',
+        'createdAt',
+        'imageDataUrl'
+      ];
+      let requiredFields = [
+        'senderId',
+        'senderName',
+        'originalText',
+        'sourceLanguage',
         'createdAt'
       ];
       return data.keys().hasOnly(allowedFields) &&
-        data.keys().hasAll(allowedFields) &&
+        data.keys().hasAll(requiredFields) &&
         isValidString(data.senderId, 1, 128) &&
         isValidString(data.senderName, 1, 80) &&
-        isValidString(data.originalText, 1, 4000) &&
+        isValidString(data.originalText, 0, 4000) &&
         isValidString(data.sourceLanguage, 2, 16) &&
-        data.createdAt is timestamp;
+        data.createdAt is timestamp &&
+        (!('imageDataUrl' in data) || isValidImageDataUrl(data.imageDataUrl)) &&
+        (data.originalText.size() >= 1 || ('imageDataUrl' in data && data.imageDataUrl is string));
     }
 
     function isValidPendingInvite(data, inviteId) {

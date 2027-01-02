@@ -109,6 +109,9 @@ export interface UiStrings {
   invitedSignupBanner: (groupName: string) => string;
   inviteEmailSubject: (groupName: string) => string;
   inviteEmailBody: (inviterName: string, groupName: string, link: string) => string;
+  attachImageTooltip: string;
+  removeImageAria: string;
+  imageProcessFailed: string;
 
   // New room modal
   newRoomTitle: string;
@@ -261,6 +264,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `邀请你加入 LinguaFlow 群聊「${group}」`,
     inviteEmailBody: (inviter, group, link) =>
       `你好！${inviter} 邀请你加入 LinguaFlow 跨语言群聊「${group}」。\n\n点击下方链接完成注册后，系统会自动将你加入该群聊：\n${link}`,
+    attachImageTooltip: '添加图片（每条消息最多 1 张）',
+    removeImageAria: '移除图片',
+    imageProcessFailed: '图片处理失败，请换一张图片重试',
 
     newRoomTitle: '新建群聊 / 发起私聊',
     createGroupTab: '创建群聊',
@@ -414,6 +420,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `Join "${group}" on LinguaFlow`,
     inviteEmailBody: (inviter, group, link) =>
       `Hi! ${inviter} invited you to join the multilingual group "${group}" on LinguaFlow.\n\nSign up using the link below and you'll be added to the group automatically:\n${link}`,
+    attachImageTooltip: 'Attach image (max 1 per message)',
+    removeImageAria: 'Remove image',
+    imageProcessFailed: 'Failed to process image. Please try another file.',
 
     newRoomTitle: 'New Group / Direct Message',
     createGroupTab: 'Create Group',
@@ -568,6 +577,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `LinguaFlow グループ「${group}」への招待`,
     inviteEmailBody: (inviter, group, link) =>
       `${inviter} さんから LinguaFlow グループ「${group}」への招待が届きました。\n\n以下のリンクから登録を完了すると自動で参加します：\n${link}`,
+    attachImageTooltip: '画像を添付（1メッセージ最大1枚）',
+    removeImageAria: '画像を削除',
+    imageProcessFailed: '画像の処理に失敗しました。別の画像をお試しください。',
 
     newRoomTitle: '新規グループ / DM',
     createGroupTab: 'グループ作成',
@@ -722,6 +734,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `LinguaFlow "${group}" 그룹 초대`,
     inviteEmailBody: (inviter, group, link) =>
       `${inviter}님이 LinguaFlow 다국어 그룹 "${group}"에 초대했습니다.\n\n아래 링크에서 가입을 완료하면 자동으로 그룹에 참여됩니다:\n${link}`,
+    attachImageTooltip: '이미지 첨부 (메시지당 최대 1장)',
+    removeImageAria: '이미지 제거',
+    imageProcessFailed: '이미지 처리에 실패했습니다. 다른 이미지를 시도해 주세요.',
 
     newRoomTitle: '새 그룹 / 1:1 채팅',
     createGroupTab: '그룹 만들기',
@@ -876,6 +891,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `Invitación al grupo "${group}" en LinguaFlow`,
     inviteEmailBody: (inviter, group, link) =>
       `¡Hola! ${inviter} te invitó a unirte al grupo "${group}" en LinguaFlow.\n\nRegístrate con este enlace y entrarás automáticamente:\n${link}`,
+    attachImageTooltip: 'Adjuntar imagen (máx. 1 por mensaje)',
+    removeImageAria: 'Quitar imagen',
+    imageProcessFailed: 'Error al procesar la imagen. Intenta con otra.',
 
     newRoomTitle: 'Nuevo grupo / Mensaje directo',
     createGroupTab: 'Crear grupo',
@@ -1030,6 +1048,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `Invitation au groupe « ${group} » sur LinguaFlow`,
     inviteEmailBody: (inviter, group, link) =>
       `Bonjour ! ${inviter} vous invite à rejoindre le groupe « ${group} » sur LinguaFlow.\n\nInscrivez-vous via ce lien pour rejoindre automatiquement le groupe :\n${link}`,
+    attachImageTooltip: 'Joindre une image (1 max par message)',
+    removeImageAria: 'Retirer l’image',
+    imageProcessFailed: 'Échec du traitement de l’image. Essayez une autre image.',
 
     newRoomTitle: 'Nouveau groupe / Message direct',
     createGroupTab: 'Créer un groupe',
@@ -1184,6 +1205,9 @@ const DICTIONARY: Record<SupportedLanguageCode, UiStrings> = {
     inviteEmailSubject: (group) => `Einladung zur Gruppe „${group}“ auf LinguaFlow`,
     inviteEmailBody: (inviter, group, link) =>
       `Hallo! ${inviter} hat dich in die LinguaFlow-Gruppe „${group}“ eingeladen.\n\nRegistriere dich über diesen Link, um automatisch beizutreten:\n${link}`,
+    attachImageTooltip: 'Bild anhängen (max. 1 pro Nachricht)',
+    removeImageAria: 'Bild entfernen',
+    imageProcessFailed: 'Bild konnte nicht verarbeitet werden. Bitte anderes Bild wählen.',
 
     newRoomTitle: 'Neue Gruppe / Direktnachricht',
     createGroupTab: 'Gruppe erstellen',

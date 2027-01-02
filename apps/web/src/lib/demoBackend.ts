@@ -613,9 +613,10 @@ export function createDemoBackend(): ChatBackend {
       writeDb(db);
     },
 
-    async sendMessage({ roomId, sender, text }) {
+    async sendMessage({ roomId, sender, text, imageDataUrl }) {
       const trimmed = text.trim();
-      if (!trimmed) return;
+      const cleanImage = imageDataUrl?.trim() || null;
+      if (!trimmed && !cleanImage) return;
       const db = readDb();
       const room = db.rooms[roomId];
       if (!room) return;
@@ -626,13 +627,18 @@ export function createDemoBackend(): ChatBackend {
         senderId: sender.uid,
         senderName: sender.displayName,
         originalText: trimmed,
+        imageDataUrl: cleanImage,
         sourceLanguage: sender.preferredLanguage || 'auto',
         createdAtMs: now,
       };
       if (!db.messages[roomId]) db.messages[roomId] = [];
       db.messages[roomId].push(msg);
       room.lastMessage = {
-        text: trimmed.slice(0, 140),
+        text: trimmed
+          ? cleanImage
+            ? `📷 ${trimmed}`.slice(0, 140)
+            : trimmed.slice(0, 140)
+          : '📷 [Image]',
         senderId: sender.uid,
         senderName: sender.displayName,
         sourceLanguage: sender.preferredLanguage || 'auto',

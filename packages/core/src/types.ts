@@ -48,6 +48,7 @@ export interface ChatMessage {
   senderId: string;
   senderName: string;
   originalText: string;
+  imageDataUrl?: string | null;
   sourceLanguage: string;
   createdAtMs: number;
 }
